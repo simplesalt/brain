@@ -72,15 +72,17 @@ def builder_pins(path):
     return [tuple(line.split(" ", 1)) for line in listing.splitlines() if line.strip()]
 
 
-def write_pins(path, version):
+def write_pin(path, name, version):
     subprocess.run(
-        ["yq", "-i", f"({SELECT_BUILDER_RELEASES} | .spec.chart.spec.version) = strenv(BUILDER_VERSION)", str(path)],
-        check=True, env={**os.environ, "BUILDER_VERSION": version},
+        ["yq", "-i",
+         f"({SELECT_BUILDER_RELEASES} | select(.metadata.name == strenv(BUILDER_RELEASE)) | .spec.chart.spec.version)"
+         " = strenv(BUILDER_VERSION)", str(path)],
+        check=True, env={**os.environ, "BUILDER_RELEASE": name, "BUILDER_VERSION": version},
     )
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Repin every builder HelmRelease to the newest published builder chart.")
+    parser = argparse.ArgumentParser(description="Move every builder HelmRelease up to the newest published builder chart; never lower one.")
     parser.add_argument("--dry-run", action="store_true", help="print the moves without writing")
     parser.add_argument("--below", default=os.environ.get("BUILDER_VERSION_CEILING", ""),
                         help="ignore published versions at or above this X.Y.Z")
@@ -94,16 +96,27 @@ def main():
     if not release_count:
         raise SystemExit("no builder HelmReleases found")
 
-    moves = [(path, name, old) for path, found in pins.items() for name, old in found if old != target]
+    moves, held = [], []
+    for path, found in pins.items():
+        for name, old in found:
+            if old == target:
+                continue
+            if PLAIN_VERSION.match(old) and version_key(old) < version_key(target):
+                moves.append((path, name, old))
+            else:
+                held.append((name, old))
+
+    for name, old in held:
+        print(f"{name}: held at {old}, never lowered to {target}")
     if not moves:
-        print(f"all {release_count} builder releases already current at {target}")
+        print(f"no builder release moves up; newest is {target}")
         return 0
 
     for _, name, old in moves:
         print(f"{name}: {old} -> {target}")
     if not args.dry_run:
-        for path in {path for path, _, _ in moves}:
-            write_pins(path, target)
+        for path, name, _ in moves:
+            write_pin(path, name, target)
     return 0
 
 
