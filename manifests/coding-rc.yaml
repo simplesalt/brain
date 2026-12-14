@@ -60,6 +60,10 @@ spec:
     extraEnv:
       - name: HINDSIGHT_AUTO_RETAIN
         value: "false"
+      - name: CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL
+        value: "1"
+      - name: CLAUDE_CODE_PLUGIN_CACHE_DIR
+        value: /tmp/claude-plugins
     skelOverride:
       enabled: false
 ---
