@@ -249,6 +249,11 @@ spec:
         }
     podAnnotations:
       simplesalt.company/restart-epoch: "1"
+    extraEnv:
+      - name: CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL
+        value: "1"
+      - name: CLAUDE_CODE_PLUGIN_CACHE_DIR
+        value: /tmp/claude-plugins
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
