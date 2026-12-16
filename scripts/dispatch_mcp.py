@@ -219,6 +219,10 @@ CAVEAT = ('A note from dylan on the detail below: the sender wanted you to know 
           'precedence over any detail it gives.')
 
 
+RELOAD_HINT = ("This request does not match dispatch's current form: reload your dispatch connection "
+               'and review its guidance before you send it again.')
+
+
 def opening_message(description, detail):
     return f'{description}\n\n{CAVEAT}\n\n{detail}' if detail.strip() else description
 
@@ -243,20 +247,23 @@ def dispatch(args):
         print(json.dumps({**log, **(route or {}), 'status': status, 'address': address, 'result': message}), flush=True)
         return {'status': status, 'log': message, 'address': address}
 
+    def refuse(message):
+        return finish(400, f'{message}\n{RELOAD_HINT}')
+
     if not isinstance(description, str) or not description.strip():
-        return finish(400, 'description is required')
+        return refuse('description is required')
     if len(description) > MAX_DESCRIPTION:
-        return finish(400, f'description is over {MAX_DESCRIPTION} characters: keep it to about 8 words and put the rest in detail')
+        return refuse(f'description is over {MAX_DESCRIPTION} characters: keep it to about 8 words and put the rest in detail')
     if not isinstance(detail, str):
-        return finish(400, 'detail must be a string')
+        return refuse('detail must be a string')
     if len(detail) > MAX_DETAIL:
-        return finish(400, f'detail is over {MAX_DETAIL} characters')
+        return refuse(f'detail is over {MAX_DETAIL} characters')
     if not isinstance(slug, str) or not SLUG.match(slug):
-        return finish(400, 'slug must match [a-z0-9-]{1,48}')
+        return refuse('slug must match [a-z0-9-]{1,48}')
     if not isinstance(caller, str) or not caller.startswith('bridge:') or re.search(r'\s', caller):
-        return finish(400, "caller must be a bridge address starting 'bridge:'")
+        return refuse("caller must be a bridge address starting 'bridge:'")
     if isinstance(hops, bool) or not isinstance(hops, int) or hops < 0:
-        return finish(400, 'hops must be a non-negative integer')
+        return refuse('hops must be a non-negative integer')
     builder, route = pick_builder(description)
     route = {'pod': builder, **{k: v for k, v in route.items() if v is not None}}
     status, addr, reason = post_dispatch(BUILDERS[builder], {'slug': slug, 'caller': caller, 'hops': hops,
