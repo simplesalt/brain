@@ -66,6 +66,16 @@ spec:
         value: /tmp/claude-plugins
     skelOverride:
       enabled: false
+    harness:
+      images:
+        - name: claude-code
+          repository: ghcr.io/simplesalt/brain/harness/builder
+          digest: sha256:8a9001a76cc6dd750b4fd59a7fdc799c25ddbb82948d2cedb3ef1a0aabc8905c
+    agent:
+      mission: >-
+        Own the cluster-wide base stack: operator installs (cert-manager, Kyverno, CloudNativePG, observability), Kyverno cluster and cleanup policies, and platform services shared by every namespace (the flux MCP, the logs API and logs MCP, alerting, cluster health checks).
+      scope: >-
+        Crossplane and cloud resources belong to cloud-basis; app manifests, builder releases and harness layers belong to brain; images and the builder chart belong to oci. Reply "I can't do that because…" to work outside this scope and name the owner.
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -176,6 +186,16 @@ spec:
         value: /tmp/claude-plugins
     skelOverride:
       enabled: false
+    harness:
+      images:
+        - name: claude-code
+          repository: ghcr.io/simplesalt/brain/harness/builder
+          digest: sha256:8a9001a76cc6dd750b4fd59a7fdc799c25ddbb82948d2cedb3ef1a0aabc8905c
+    agent:
+      mission: >-
+        Own building and publishing container images (builder-sb, cred-rotator, cluster, gbrain, agentdb); the builder Helm chart and its releases; node bootstrap and kube-vip.
+      scope: >-
+        Moving a pinned version in the cluster belongs to brain; the cluster base stack to basis; Crossplane and cloud resources to cloud-basis. Reply "I can't do that because…" to work outside this scope and name the owner.
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
