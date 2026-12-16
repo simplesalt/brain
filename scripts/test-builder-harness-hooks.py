@@ -1,0 +1,155 @@
+import json, os, subprocess, sys, tempfile, time, threading, shutil
+sys.dont_write_bytecode = True
+SCRIPT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "harness", "builder", "scripts", "messaging-governance.py")
+root = tempfile.mkdtemp()
+cfg = os.path.join(root, "cfg"); os.makedirs(cfg + "/sessions")
+env = dict(os.environ, BUILDER_MESSAGING_STATE_DIR=root + "/state", CLAUDE_CONFIG_DIR=cfg,
+           AGENT_REPORT_STDOUT=root + "/stdout.log", BUILDER_MESSAGING_ACK_SECONDS="2",
+           BUILDER_MESSAGING_POLL_SECONDS="0.5", BUILDER_MESSAGING_REPLY_SECONDS="3",
+           BUILDER_MESSAGING_HOOKED_FILE=root + "/hooked.json", PYTHONDONTWRITEBYTECODE="1")
+json.dump({"sessions": ["ssint-build-*"]}, open(root + "/hooked.json", "w"))
+json.dump({"pid": 61927, "sessionId": "peer-sess-1", "procStart": "836", "name": "peer1", "messagingSocketPath": "/tmp/cc-socks/61927.sock"}, open(cfg + "/sessions/61927.json", "w"))
+T = root + "/t.jsonl"; open(T, "w").close()
+fails = 0
+def ts():
+    t=time.time(); return time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(t)) + ".%03dZ" % int((t%1)*1000)
+def add(entry): open(T, "a").write(json.dumps(entry) + "\n")
+def peer(body, frm="uds:/tmp/cc-socks/61927.sock", name="peer1", mid=None):
+    add({"type": "attachment", "timestamp": ts(), "attachment": {"type": "queued_command", "prompt": f'<cross-session-message from="{frm}" from-name="{name}">\n{body}\n</cross-session-message>', "origin": {"kind": "peer", "from": frm, "name": name, "msg_id": mid or str(time.time()), "body": body, "verifiedPeerProcStart": "836"}}})
+def run(payload, *args, sid="S1"):
+    p = dict(payload, session_id=sid, transcript_path=T)
+    r = subprocess.run([sys.executable, "-I", SCRIPT, *args], input=json.dumps(p), capture_output=True, text=True, env=env)
+    return r.returncode, r.stdout, r.stderr
+def check(name, cond, detail=""):
+    global fails
+    print(("PASS " if cond else "FAIL ") + name + ("" if cond else "  -> " + str(detail)[:600]))
+    if not cond: fails += 1
+post = lambda tool="Bash", ti=None, tr=None: {"hook_event_name": "PostToolUse", "tool_name": tool, "tool_input": ti or {}, "tool_response": tr or {}, "tool_use_id": "tu" + str(time.time())}
+send = lambda to, msg, tr=None: post("SendMessage", {"to": to, "message": msg}, tr or {"success": True, "msg_id": "m" + str(time.time())})
+TR = "Please respond if you are waiting for anything else."
+
+peer("Please check the build for me")
+c, o, e = run(post())
+check("I1 reminder after tool call", "ACK it now" in o and "peer1" in o and "peer-sess-1" in o, o)
+c, o, e = run(post())
+check("dedupe: still pending -> reminder repeats", "ACK it now" in o, o)
+c, o, e = run({"hook_event_name": "Stop", "stop_hook_active": False})
+check("I6 stop blocked before reply", '"block"' in o, o)
+c, o, e = run({"hook_event_name": "Stop", "stop_hook_active": True})
+check("loop guard lets stop through", o.strip() == "", o)
+c, o, e = run(send("uds:/tmp/cc-socks/61927.sock", "ACK, on it"))
+check("no reminder after ACK", "ACK it now" not in o, o)
+c, o, e = run({"hook_event_name": "Stop", "stop_hook_active": False})
+check("ACK alone does not clear owed", '"block"' in o and "real reply" in o, o)
+c, o, e = run(send("peer1", "Still working on the build check. " + TR))
+c, o, e = run({"hook_event_name": "Stop", "stop_hook_active": False})
+check("still-working lets turn end", o.strip() == "", o)
+st = json.load(open(root + "/state/S1.json"))
+check("entry stays open after still-working", st["senders"]["peer-sess-1"]["owed"] == "progress", st["senders"])
+c, o, e = run(send("peer1", "Build is green. " + TR))
+st = json.load(open(root + "/state/S1.json"))
+check("final reply closes entry", st["senders"]["peer-sess-1"]["owed"] == "closed", st["senders"])
+peer("One more: also check lint")
+c, o, e = run({"hook_event_name": "Stop", "stop_hook_active": False})
+check("a response reopens the entry", '"block"' in o, o)
+run(send("peer1", "ACK"))
+run(send("peer1", "Lint clean. " + TR))
+peer("ACK")
+peer("Thanks. " + TR)
+c, o, e = run({"hook_event_name": "Stop", "stop_hook_active": False})
+check("inbound reply with trailer needs only ACK", '"block"' in o and "needs an ACK:" in o, o)
+run(send("peer1", "ACK"))
+c, o, e = run({"hook_event_name": "Stop", "stop_hook_active": False})
+check("after ACK of reply turn can end", o.strip() == "", o)
+
+open(T, "w").close()
+add({"type": "user", "parentUuid": None, "timestamp": ts(), "message": {"role": "user", "content": "do the thing\n\nReply to bridge:session_ABC when done or blocked. hops=1"}})
+c, o, e = run({"hook_event_name": "UserPromptSubmit", "prompt": "do the thing\n\nReply to bridge:session_ABC when done or blocked. hops=1"}, sid="S2")
+check("I2 dispatch prompt reminder at turn start", "bridge:session_ABC" in o and "ACK it now" in o, o)
+c, o, e = run(post(), sid="S2")
+st = json.load(open(root + "/state/S2.json"))
+check("prompt and transcript copy not double counted", len(st["senders"]) == 1, st["senders"])
+
+c, o, e = run({"hook_event_name": "UserPromptSubmit", "prompt": '<cross-session-message from="uds:/tmp/cc-socks/61927.sock" from-name="peer1" from-mode="bypass">\nhello idle\n</cross-session-message>'}, sid="S3")
+check("idle peer turn reminder", "ACK it now" in o and "peer-sess-1" in o, o)
+
+add({"type": "attachment", "timestamp": ts(), "attachment": {"type": "queued_command", "prompt": '<event source="session-inbox" kind="message.received" file_id="file_0123456789ab" message_id="mid1" from="thread-x"></event>'}})
+c, o, e = run(post(), sid="S2")
+check("I3 inbox notice says fetch first", "FetchInboxMessage" in o and "file_0123456789ab" in o, o)
+
+open(T, "w").close()
+for n in range(1, 7):
+    c, o, e = run(send("peer1", "Please do X"), "chase", sid="S4")
+    if n <= 5:
+        check(f"I5 resend prompt {n}", c == 2 and f"resend {n} of 5" in e, (c, e))
+    else:
+        check("I5 dead after 5 resends", c == 2 and "Treat it as dead" in e, (c, e))
+c, o, e = run(send("peer1", "Please do X"), "chase", sid="S4")
+check("no chase on dead target", c == 0, (c, e))
+
+open(T, "w").close()
+th = threading.Timer(1.0, lambda: peer("ACK got it"))
+th.start()
+c, o, e = run(send("peer1", "Please do Y"), "chase", sid="S5")
+th.join()
+check("chase satisfied by ACK", c == 0, (c, e))
+c, o, e = run(send("peer1", "Please do Y"), "reply-timer", sid="S5")
+check("I7 nudge after ACK without real reply", c == 2 and "no real reply" in e, (c, e))
+th = threading.Timer(1.0, lambda: peer("Done. " + TR))
+th.start()
+c, o, e = run(send("peer1", "Please do Z"), "reply-timer", sid="S5")
+th.join()
+check("no nudge when real reply arrives", c == 0, (c, e))
+
+c, o, e = run(send("peer1", "Please do Q", tr="Not delivered: this session keeps answering other sessions"), "chase", sid="S6")
+check("refusal counts as miss", c == 2 and "resend 1 of 5" in e, (c, e))
+c, o, e = run(send("main", "hi"), "chase", sid="S6")
+check("in-process target ignored", c == 0, (c, e))
+c, o, e = run(dict(post(), agent_id="a123"), sid="S6")
+check("subagent events ignored", c == 0 and o == "", o)
+logs = [json.loads(l) for l in open(root + "/stdout.log")]
+sent = [l for l in logs if l["msg"] == "sent"]
+check("sends logged with target session and msg_id", sent and sent[0].get("target_session") == "peer-sess-1" and sent[0].get("msg_id"), sent[:1])
+open(T, "w").close()
+c, o, e = run(send("bridge:session_coord", "Report: done. " + TR), "chase", sid="S7")
+check("no chase to unhooked bridge target", c == 0, (c, e))
+c, o, e = run(send("desktop-foo", "Please do D"), "chase", sid="S7")
+check("no chase to unhooked remote name", c == 0, (c, e))
+logs = [json.loads(l) for l in open(root + "/stdout.log")]
+check("skipped chase is logged", any(l["msg"] == "chase-skipped" for l in logs), logs[-2:])
+p = send("ssint-build-x", "Please do R")
+run(p, sid="S8")
+th = threading.Timer(1.0, lambda: peer("ACK: got it", frm="bridge:session_rx", name=""))
+th.start()
+c, o, e = run(p, "chase", sid="S8")
+th.join()
+check("hooked remote name chased and its bridge ACK binds", c == 0, (c, e))
+time.sleep(1.5)
+c, o, e = run(send("bridge:session_rx", "Please do S"), "chase", sid="S8")
+check("bound bridge address is chased as hooked", c == 2 and "resend 1 of 5" in e, (c, e))
+open(T, "w").close()
+time.sleep(1.5)
+p = send("ssint-build-x", "Please do U")
+run(p, sid="S8")
+th = threading.Timer(1.0, lambda: peer("ACK", frm="bridge:session_new", name=""))
+th.start()
+c, o, e = run(p, "chase", sid="S8")
+th.join()
+check("reused name rebinds to the new session's ACK", c == 0, (c, e))
+open(T, "w").close()
+c, o, e = run(send("ssint-build-y", "Please do T"), "chase", sid="S9")
+check("hooked remote name with no answer gets resend", c == 2 and "resend 1 of 5" in e, (c, e))
+spec = __import__("importlib.util").util.spec_from_file_location("mg", SCRIPT)
+mg = __import__("importlib.util").util.module_from_spec(spec); spec.loader.exec_module(mg)
+check("ACK plus still working is progress", mg.kind_of("ACK: got it. Still working: step 1 done. " + TR) == "progress")
+PR = os.path.join(os.path.dirname(SCRIPT), "permission-refusal.py")
+penv = dict(env, BUILDER_PERMISSION_STATE_DIR=root + "/perm")
+outs = []
+for n in range(3):
+    r = subprocess.run([sys.executable, "-I", PR], input=json.dumps({"session_id": "P1", "hook_event_name": "PermissionRequest", "tool_name": "Bash", "tool_input": {"command": "for f in *; do jq . $f; done"}}), capture_output=True, text=True, env=penv)
+    outs.append(json.loads(r.stdout)["hookSpecificOutput"]["decision"])
+check("I10 every permission prompt is refused", all(o["behavior"] == "deny" for o in outs), outs)
+check("I10 refusal says rewrite more simply", "Rewrite it more simply" in outs[0]["message"] and "Refusal 1 of 3" in outs[0]["message"], outs[0])
+check("I10 third refusal says escalate", "escalate now" in outs[2]["message"], outs[2])
+shutil.rmtree(root)
+print("FAILURES:", fails); sys.exit(1 if fails else 0)
