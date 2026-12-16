@@ -392,13 +392,13 @@ def reminders(data):
             lines.append(
                 f"{TAG} URGENT: an inbox message arrived{' from ' + sender['name'] if sender.get('name') else ''}. "
                 f"Fetch it now with FetchInboxMessage (file_id {sender.get('file_id') or 'from the notice'}), then ACK its sender "
-                "before any other work, with a short message starting \"ACK\"."
+                "before any other work, with a short message starting \"ACK: \" that names what you received (a bare \"ACK\" can be lost in transit)."
             )
             continue
         owed = sender.get("owed") == "owed"
         lines.append(
             f"{TAG} URGENT: message from {label(sender)}. ACK it now, before any other work: "
-            f"SendMessage to \"{to}\" with a short message starting \"ACK\"."
+            f"SendMessage to \"{to}\" with a short message starting \"ACK: \" that names what you received (a bare \"ACK\" can be lost in transit)."
             + (
                 " Then give it a real reply (result, blocker, question, or \"Still working on X\") ending with "
                 f"\"{TRAILER}\" You cannot end your turn until it has one."

@@ -1,5 +1,9 @@
 {
   "sessions": [
-    "ssint-build-cloud-basis"
+    "ssint-build-basis",
+    "ssint-build-brain",
+    "ssint-build-cloud-basis",
+    "ssint-build-oci",
+    "fe-build-cloud-basis"
   ]
 }
