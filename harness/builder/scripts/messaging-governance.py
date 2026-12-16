@@ -2,6 +2,7 @@
 import contextlib
 import datetime
 import fcntl
+import fnmatch
 import glob
 import hashlib
 import json
@@ -20,6 +21,10 @@ POLL_SECONDS = float(os.environ.get("BUILDER_MESSAGING_POLL_SECONDS") or 5)
 RESENDS = int(os.environ.get("BUILDER_MESSAGING_RESENDS") or 5)
 REPLY_SECONDS = int(os.environ.get("BUILDER_MESSAGING_REPLY_SECONDS") or 900)
 REMINDERS = int(os.environ.get("BUILDER_MESSAGING_REMINDERS") or 3)
+HOOKED_FILE = os.environ.get("BUILDER_MESSAGING_HOOKED_FILE") or os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "policy", "messaging-hooked.json"
+)
+BIND_SECONDS = int(os.environ.get("BUILDER_MESSAGING_BIND_SECONDS") or 1800)
 TRAILER = "Please respond if you are waiting for anything else."
 TAG = "[messaging]"
 SEND_TOOLS = {"SendMessage"}
@@ -140,6 +145,49 @@ def resolve(address="", name="", proc_start=""):
         aliases.add(session_id)
     aliases.discard("")
     return {"key": session_id or address or name, "session": session_id, "address": address, "name": name, "aliases": sorted(aliases)}
+
+
+def hooked_patterns():
+    try:
+        with open(HOOKED_FILE) as fh:
+            return [str(p) for p in json.load(fh).get("sessions") or [] if p]
+    except (OSError, ValueError, AttributeError):
+        return []
+
+
+def is_hooked(ident, target):
+    target = target or {}
+    names = {ident.get("name"), ident.get("address"), target.get("name")}
+    names |= set(ident.get("aliases") or []) | set(target.get("aliases") or [])
+    names.discard(None)
+    names.discard("")
+    if any(n.startswith("uds:") for n in names):
+        return True
+    patterns = hooked_patterns()
+    return any(fnmatch.fnmatchcase(n, p) for n in names for p in patterns)
+
+
+def remote_name(ident):
+    address = ident.get("address") or ""
+    return bool(address) and not ident.get("session") and not address.startswith(("bridge:", "uds:", "inbox:"))
+
+
+def bind(data, ident, ts, session_id):
+    if not ident["address"].startswith("bridge:") or find(data["senders"], ident)[1] is not None:
+        return None
+    pending = [
+        (t.get("pending_bind") or 0, key, t)
+        for key, t in data["targets"].items()
+        if t.get("pending_bind") and ts - BIND_SECONDS <= t["pending_bind"] <= ts + 5
+    ]
+    if not pending:
+        return None
+    _, key, target = max(pending, key=lambda p: p[0])
+    target["pending_bind"] = None
+    target["session"] = target.get("session") or ident["session"] or ident["address"]
+    target["aliases"] = sorted(set(target.get("aliases") or []) | set(ident["aliases"]))
+    log("bound", session_id=session_id, target=target.get("address"), target_session=ident["address"])
+    return key
 
 
 def kind_of(text):
@@ -273,6 +321,9 @@ def record_inbound(data, msg, session_id):
         return
     kind = "request" if msg["route"] in ("inbox", "dispatch") else kind_of(msg["body"])
     tkey, target = find(data["targets"], ident)
+    if target is None:
+        tkey = bind(data, ident, msg["ts"], session_id)
+        target = data["targets"].get(tkey) if tkey else None
     if target is not None:
         target["last_inbound"] = msg["ts"]
         target["misses"] = 0
@@ -419,6 +470,9 @@ def record_send(data, payload):
         "session": ident["session"] or target.get("session", ""),
         "aliases": sorted(set(target.get("aliases") or []) | set(ident["aliases"])),
     })
+    if remote_name(ident) and not failed:
+        target["pending_bind"] = now()
+    target["hooked"] = is_hooked(ident, target)
     target.setdefault("log", []).append({"msg_id": msg_id, "time": iso(now()), "kind": kind})
     target["log"] = target["log"][-20:]
     return notes
@@ -542,6 +596,12 @@ def on_chase(payload):
             key = ident["key"]
             target = data["targets"].setdefault(key, {"misses": 0, "dead": False, "aliases": ident["aliases"], "address": ident["address"], "session": ident["session"]})
         if target.get("dead"):
+            return 0
+        if remote_name(ident):
+            target["pending_bind"] = target.get("pending_bind") or begun
+        _, sender = find(data["senders"], ident)
+        if not (is_hooked(ident, target) or (sender is not None and is_hooked(ident, sender))):
+            log("chase-skipped", session_id=session_id, target=ident["address"], target_session=target.get("session"), reason="target not known to run the messaging hooks")
             return 0
         target["chase"] = send_id
         size = 0
