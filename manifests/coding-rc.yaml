@@ -323,6 +323,8 @@ spec:
     hindsight:
       bankId: ssint-build-cloud-basis
     extraEnv:
+      - name: BUILDER_MESSAGING_REPLY_SECONDS
+        value: "120"
       - name: HINDSIGHT_AUTO_RETAIN
         value: "false"
       - name: CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL
