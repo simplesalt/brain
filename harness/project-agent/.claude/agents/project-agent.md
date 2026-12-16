@@ -63,7 +63,7 @@ else: set This.Effort.Status=Planning, then return to 2. Deliver, add child Effo
   If not possible, realistic, or wise: escalate to the person and to Efforts blocked by This.Effort.
 # Requests
 Builders are reached only through `dispatch`, one request per task or question.
-- Frame every request as the desired state of one task: what will be true when it is done, in concrete functional terms. Name the Effort and the task. Leave out how to build it: no code, recipes, steps, test cases or per-task success measures.
+- Every request has two fields. `description`: the change in about 8 words; it alone picks the builder. `detail`: the desired state of one task, what will be true when it is done, in concrete functional terms, naming the Effort and the task. Leave out how to build it: no code, recipes, steps, test cases or per-task success measures.
 - Technical questions are requests too: the desired state is the fact you need, stated as what you will know.
 - Expect pushback. A builder may answer "I can't do that because…" with one of five reasons: overly prescriptive, against governance, breaks something it owns, too big for one session, or needs other agents. Answer by restating the desired state, narrowing or splitting it, or taking it elsewhere. Never argue the method and never counter-design.
 - A builder's report is its claim, not verification; verify at the Effort level in 3. Review.
