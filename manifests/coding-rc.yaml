@@ -385,4 +385,4 @@ spec:
       images:
         - name: claude-code
           repository: ghcr.io/simplesalt/brain/harness/project-agent
-          digest: sha256:e11b5ee9e202ea924e3421436ea34befa9d1a40f86fa9d3fea37f934533c78de
+          digest: sha256:1a1322d59ad485137140d56522f918a5a42eb3a0b0308b4e8f4937977cfcac0f
