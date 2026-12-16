@@ -7,7 +7,7 @@
   "autoMemoryEnabled": false,
   "theme": "light",
   "permissions": {
-    "defaultMode": "bypassPermissions",
+    "defaultMode": "auto",
     "deny": [
       "Bash",
       "Read",
