@@ -27,7 +27,7 @@ PROJECT_TOOLS = {"SendToProject", "SendToProjectContext"}
 INBOX_TOOL = "FetchInboxMessage"
 
 ACK_RE = re.compile(r"^\W*ACK\b", re.IGNORECASE)
-PROGRESS_RE = re.compile(r"^\W*still working\b", re.IGNORECASE)
+PROGRESS_RE = re.compile(r"^\W*(?:ACK\b[^\n.!?]*[.!?:]?\s*)?still working\b", re.IGNORECASE)
 XSM_RE = re.compile(r"<cross-session-message\b([^>]*)>(.*?)</cross-session-message>", re.DOTALL)
 INBOX_RE = re.compile(r"<event\b([^>]*\bsource=\"session-inbox\"[^>]*)>(.*?)(?:</event>|$)", re.DOTALL)
 ATTR_RE = re.compile(r"([A-Za-z_][\w-]*)=\"([^\"]*)\"")
