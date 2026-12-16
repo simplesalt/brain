@@ -129,9 +129,23 @@ spec:
       - name: CLAUDE_CODE_PLUGIN_CACHE_DIR
         value: /tmp/claude-plugins
     skelOverride:
-      enabled: true
-      create: false
-      existingConfigMap: claude-rc-skel-override
+      enabled: false
+    harness:
+      images:
+        - name: claude-code
+          repository: ghcr.io/simplesalt/brain/harness/builder
+          digest: sha256:a51949ba6fef78a0f5374306d2168094b52076ce850cf637d9e596a19bde1bb5
+    agent:
+      mission: >-
+        Own all app code, manifests and configuration for hosting storage, processing and agents in the cluster: Hermes, gbrain, Hindsight, Big AGI, collectors and ingest jobs, model config; builder pod releases and their values (chart pins, MCP config); builder policy published as harness layers (managed settings, hooks, skills, agent prompts); the Effort MCP and other app services in the ssint namespaces; image and chart pins for gbrain, hermes-agent and hindsight.
+      scope: >-
+        The cluster base stack belongs to basis; Crossplane and cloud resources to cloud-basis; app code, images and the builder chart to oci. Reply "I can't do that because…" to work outside this scope and name the owner.
+      mcpServers:
+        cloudflare:
+          type: http
+          url: https://mcp.cloudflare.com/mcp
+          headers:
+            Authorization: Bearer ${CLOUDFLARE_API_TOKEN}
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
