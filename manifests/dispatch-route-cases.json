@@ -126,5 +126,25 @@
   {
     "expect": "oci",
     "text": "Effort simplesalt/projects#978, How task T7 (agentdb admin MCP, simplesalt/oci). Desired state: an agent that follows only the admin MCP's coaching ends up with project tools that work at call time against the data library as it really is, and with the recovery tools a project needs (what changed, restore, undo by work item), since recovery is reachable only through project tools."
+  },
+  {
+    "expect": "oci",
+    "text": "Revert builder-sb connecting without identity in next chart"
+  },
+  {
+    "expect": "oci",
+    "text": "Publish a builder-sb Podman install artifact per chart release"
+  },
+  {
+    "expect": "oci",
+    "text": "builder-sb requires identity from a secret again"
+  },
+  {
+    "expect": "oci",
+    "text": "oci CI publishes a builder-sb Podman install artifact"
+  },
+  {
+    "expect": "oci",
+    "text": "Builder chart releases ship a Podman Quadlet package"
   }
 ]
