@@ -39,7 +39,6 @@ spec:
         entity: ssint
         env: main
         capability: ai
-        scheduling.simplesalt.company/class: work
     spec:
       restartPolicy: Never
       securityContext:
@@ -149,7 +148,7 @@ spec:
               echo "hindsight-pg-dump: complete at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           env:
             - name: DUMP_LABEL
-              value: "post-1.1.0"
+              value: "pre-1.3.0"
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:
@@ -196,7 +195,6 @@ spec:
         entity: ssint
         env: main
         capability: ai
-        scheduling.simplesalt.company/class: work
     spec:
       restartPolicy: Never
       securityContext:
@@ -308,7 +306,7 @@ spec:
                   name: gbrain-pg-rehearsal-app
                   key: password
             - name: DUMP_LABEL
-              value: "post-1.1.0"
+              value: "pre-1.3.0"
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
