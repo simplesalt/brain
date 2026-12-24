@@ -160,14 +160,14 @@ spec:
           command: ["python3", "/check/check.py"]
           env:
             - name: CHECK_STOP
-              value: "gbrain-v0.60.467.0"
+              value: "hindsight-1.3.0-client-version"
             - name: CHECK_PROMPT
               value: >-
-                Health check after a gbrain upgrade. Make exactly these read-only tool calls, one each, then reply with one line per call in the form "<tool>: OK <result count or one-line summary>" or "<tool>: FAILED <exact error>": 1) the gbrain MCP tool named whois with arguments {"query": "Russell Rose"}; 2) the gbrain MCP tool named search with arguments {"query": "Dux Soup"}; 3) the gbrain MCP tool named sources_list; 4) hindsight recall for "gbrain upgrade". Also list every MCP server whose tools you have. Do not write, retain, send or change anything.
+                Version check before a Hindsight upgrade. Use your terminal tool to run exactly this one read-only command, then reply with its raw output only: find / -path /proc -prune -o -type d -name 'hindsight_client*-info' -print 2>/dev/null. Do not write, retain, send, install or change anything.
             - name: HERMES_URL
               value: "http://hermes-agent-web:8642"
             - name: PROXY_URL
-              value: "http://hermes-proxy:8000"
+              value: ""
             - name: CHECK_DELAY
               value: "0"
             - name: PYTHONUNBUFFERED
