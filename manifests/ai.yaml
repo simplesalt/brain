@@ -956,7 +956,7 @@ spec:
         capability: ai
         gbrain-access: guard-only
       annotations:
-        simplesalt.company/restart-epoch: "15"
+        simplesalt.company/restart-epoch: "16"
     spec:
       securityContext:
         fsGroup: 10000
