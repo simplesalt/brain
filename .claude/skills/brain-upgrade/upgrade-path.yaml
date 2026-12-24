@@ -570,7 +570,7 @@ services:
     pinned_in:
       - {file: manifests/hindsight-chart.yaml, where: "HelmRelease hindsight-main, values.image.digest (chart hindsight@0.2.0 renders repository:tag@digest, so this one value moves the pod; no chart cut needed)"}
     current: {version: "1.1.0", pin: 'sha256:50311d02b4d5d2b7c5242bd336edf8735df8374eaad496a92f49c83b37d2aa06', date: 2026-10-21, live_since: "simplesalt/brain fb626cc (simplesalt/projects#912)"}
-    target: {version: "1.1.0", pin: 'sha256:50311d02b4d5d2b7c5242bd336edf8735df8374eaad496a92f49c83b37d2aa06', date: 2026-10-21}
+    target: {version: 1.3.2, pin: 'sha256:ca6b4698ea4ce9f1df45cd539fa3f558939ac4a6e6917af0f4c5c0603ec94272', date: 2026-12-10}
     notes:
       - "Alembic migrations run inside the API process at startup under session advisory lock 123456789, before the port opens; there is no separate migrator Job."
       - "34 alembic revisions across 0.8.2 -> 0.10.2 (13 + 12 + 9); v0.10.0 is the only breaking release in the range."
@@ -589,6 +589,9 @@ services:
       - from: 1.2.0
         to: 1.2.0
         reason: 'Released 2026-11-03 (after the 2026-10-28 cutoff) and carries an open never-Ready report (vectorize-io/hindsight#6494: container stalls after local reranker init, port never opens; our reranker is the default provider=local, so the exposure applies) plus 1.2.0-only reflect/consolidation tool-call failures (#6302, #6420) that only 1.2.1 fixes; never land here.'
+      - from: 1.3.1
+        to: 1.3.1
+        reason: 'Released 2026-12-02. The chunker change #7086 re-cuts older long documents on their first append, observations are hard-deleted (#7354) and facts are re-extracted dated now (#7212); the fix #7227 ships only in 1.3.2. Never land here.'
     stops:
       - version: "0.8.6"
         pin: sha256:ffa391a77284e49f6b55e32c86f33529ac4257831407b14038a72b6a0a232039
@@ -744,6 +747,74 @@ services:
           - Metrics and alerts quiet; async_operations drain; consolidation completes for bank hermes.
         rollback: Image-only rollback to 1.0.0 or 0.10.3 boots (older code skips migrations with a warning when the DB is at c7e2f9a4d1b8) and the widened columns, new nullable column and routines are harmless to older code, but older code reading the mental_models_with_cron() routine in its new shape is not verified; the NULLed event_date values and dropped vector index are not restored by rollback, so undoing those needs the dump taken before this stop (restore to the same database name).
         prerequisites:
+          - what: A fresh hindsight-pg dump with a passing restore check (manifests/hindsight-pg-dump.yaml in simplesalt/brain, run by the brain workstream)
+            effort: simplesalt/projects#766 (dump manifest); simplesalt/projects#657 (backup automation)
+      - version: 1.3.0
+        pin: sha256:469ca4b49bf3863ec383cc0c509483bb58180def7c6ae0e6a592dc27369c9ff5
+        date: 2026-11-24
+        alembic:
+          revisions: 6
+          new:
+            - d3f8a1c6e9b2
+            - d3e8a1f5c7b2
+            - 05867433a58c
+            - k7b1c2d3e4f5
+            - 300fe58170e9
+            - kbtok1a2b3c4
+          changed_in_place:
+            - c8d1e4f7a20b_add_bank_aliases (already applied at 1.1.0; the 1.3.0 edit is one line in its Oracle path)
+          head: kbtok1a2b3c4
+        why: 'Next stop after 1.1.0: released 2026-11-24, eligible 2026-12-08. It passes over 1.2.0 (skip) and 1.2.1-1.2.3. Upstream #6494 (never-Ready after local reranker init), #6443 (batch_retain AttributeError) and #6437 (oversized recall query 500) closed 2026-11-23, and there are no data-loss or never-Ready reports on our profile. The 1.2.0 changes arrive with this hop: default local reranker hindsight-ai/hs-rerank-1 (recall ranks differently, RAM grows) and the response-schema tool transport.'
+        before:
+          - dylan's written OK to take this stop on prod, because it changes Hindsight memory; without it, stop and report.
+          - 'Take the before-dump with pg_dump: run manifests/hindsight-pg-dump.yaml (set DUMP_LABEL to pre-1.3.0 in both Jobs) and confirm the hindsight-pg-dump-verify-restore log ends RESULT: PASS. Never use hindsight-admin backup for this stop (vectorize-io/hindsight#7209: OOM).'
+          - 'Check the Alembic migration v1.1.0 (c7e2f9a4d1b8) to v1.3.0 (kbtok1a2b3c4) on a restored copy first: restore that dump into gbrain-pg-rehearsal (a separate manual step: the verify-restore Job drops its restore database at exit), boot the 1.3.0 image against it, and confirm it reaches Ready with alembic_version kbtok1a2b3c4, no ERRORs in the postgres log, and bank_aliases (c8d1e4f7a20b, changed in place in 1.3.0) unchanged. Any failure: stop, do not bump.'
+          - Do not hop near the 03:30 UTC hygiene CronJob.
+          - Change only values.image.digest.
+          - Record a pre-hop recall baseline for bank hermes and the /stats output.
+        validate:
+          - Pod Ready, imageID equals the target digest, /version reports 1.3.0 and /health responds.
+          - No ERRORs in hindsight-pg-1 postgres logs; migration completes inside the startupProbe window; alembic_version is kbtok1a2b3c4.
+          - hindsight-ingest.sh and hindsight-get-document.sh probe succeed; hindsight-get-page.sh works.
+          - hindsight-config-apply Job returns 2xx for all banks.
+          - Recall matches the pre-hop baseline (set and top-k overlap; the default reranker changes in this hop, so order may differ).
+          - Hermes's hindsight_recall and a Hermes reflect succeed on 1.3.0; record the hindsight-client version the Hermes gateway process actually imports.
+          - The 03:30 UTC hygiene run after the hop returns 2xx for config PATCH, consolidate and stats.
+          - Metrics and alerts quiet; async_operations drain; consolidation completes for bank hermes.
+        rollback: Image-only rollback to 1.1.0 (older code skips migrations with a warning when the DB is at a newer revision); 1.1.0 against kbtok1a2b3c4 is not verified, so undoing the hop or any data damage needs the pg_dump taken before this stop.
+        prerequisites:
+          - what: A fresh hindsight-pg dump with a passing restore check (manifests/hindsight-pg-dump.yaml in simplesalt/brain, run by the brain workstream)
+            effort: simplesalt/projects#766 (dump manifest); simplesalt/projects#657 (backup automation)
+      - version: 1.3.2
+        pin: sha256:ca6b4698ea4ce9f1df45cd539fa3f558939ac4a6e6917af0f4c5c0603ec94272
+        date: 2026-12-10
+        alembic:
+          revisions: 3
+          new:
+            - b7e4c1a9d2f6
+            - c0a5f7e2d913
+            - d4f8b2e6a1c9
+          head: d4f8b2e6a1c9
+        why: 'Stop after 1.3.0: released 2026-12-10, eligible 2026-12-24. It passes over 1.3.1 (skip) and carries #7227, the fix 1.3.1 lacks.'
+        before:
+          - dylan's written OK to take this stop on prod, because it changes Hindsight memory; without it, stop and report.
+          - Re-screen upstream for data-loss or never-Ready reports on our profile against 1.3.2; any found, stop and report.
+          - 'Take the before-dump with pg_dump: run manifests/hindsight-pg-dump.yaml (set DUMP_LABEL to pre-1.3.2 in both Jobs) and confirm the hindsight-pg-dump-verify-restore log ends RESULT: PASS. Never use hindsight-admin backup (vectorize-io/hindsight#7209: OOM).'
+          - Do not hop near the 03:30 UTC hygiene CronJob.
+          - Change only values.image.digest.
+          - Record a pre-hop recall baseline for bank hermes and the /stats output.
+        validate:
+          - Pod Ready, imageID equals the target digest, /version reports 1.3.2 and /health responds.
+          - No ERRORs in hindsight-pg-1 postgres logs; migration completes inside the startupProbe window; alembic_version is d4f8b2e6a1c9.
+          - hindsight-ingest.sh and hindsight-get-document.sh probe succeed; hindsight-get-page.sh works.
+          - hindsight-config-apply Job returns 2xx for all banks.
+          - Recall matches the pre-hop baseline (set and top-k overlap).
+          - Hermes's hindsight_recall and a Hermes reflect succeed on 1.3.2; record the hindsight-client version the Hermes gateway process actually imports.
+          - Metrics and alerts quiet; async_operations drain; consolidation completes for bank hermes.
+        rollback: Image-only rollback to 1.3.0 (older code skips migrations with a warning when the DB is at a newer revision); undoing data damage needs the pg_dump taken before this stop.
+        prerequisites:
+          - what: On or after 2026-12-24 (14 days after the 2026-12-10 release)
+            effort: simplesalt/projects#528
           - what: A fresh hindsight-pg dump with a passing restore check (manifests/hindsight-pg-dump.yaml in simplesalt/brain, run by the brain workstream)
             effort: simplesalt/projects#766 (dump manifest); simplesalt/projects#657 (backup automation)
     future:
