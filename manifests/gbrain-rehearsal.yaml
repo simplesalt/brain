@@ -75,7 +75,7 @@ metadata:
     env: main
     capability: ai
 spec:
-  replicas: 0
+  replicas: 1
   strategy:
     type: Recreate
   selector:
@@ -84,7 +84,7 @@ spec:
   template:
     metadata:
       annotations:
-        simplesalt.company/restart-epoch: "7"
+        simplesalt.company/restart-epoch: "8"
       labels:
         app: gbrain-rehearsal
         entity: ssint
@@ -396,7 +396,7 @@ spec:
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: gbrain-rehearsal-runner-20261127a
+  name: gbrain-rehearsal-runner-20261224a
   namespace: ssint-main-ai
   labels:
     entity: ssint
@@ -744,12 +744,12 @@ spec:
                 C="$(qv "SELECT count(*) FROM content_chunks")"; EM="$(qv "SELECT count(embedding) FROM content_chunks")"
                 echo "after embed --stale --yes --max-usd 1: chunks=$C embedded=$EM"
                 C="$(qv "SELECT count(*) FROM content_chunks")"; E="$(qv "SELECT count(embedding) FROM content_chunks")"; T="$(qv "SELECT count(*) FROM timeline_entries")"
-                echo "after: chunks=$C embedded=$E timeline=$T (restore baseline: 1845 chunks, 509 timeline entries)"
+                echo "after: chunks=$C embedded=$E timeline=$T (restore baseline: 2728 chunks, 719 timeline entries)"
                 if [ "$C" = "$E" ]; then chk "every chunk embedded after repairs" PASS; else chk "every chunk embedded after repairs" FAIL; fi
                 TO="$(qv "SELECT count(*) FROM timeline_entries t JOIN pages p ON p.id = t.page_id WHERE p.slug NOT LIKE 'notes/upgrade-rehearsal-%' AND coalesce(t.source, '') <> 'markdown'")"
                 TM="$(qv "SELECT count(*) FROM timeline_entries t JOIN pages p ON p.id = t.page_id WHERE p.slug NOT LIKE 'notes/upgrade-rehearsal-%' AND t.source = 'markdown'")"
-                echo "timeline rows: total=$T, non-markdown outside scratch pages=$TO, markdown-sourced outside scratch pages=$TM (baseline 509 total; startup materializes markdown timelines into rows)"
-                if [ "$TO" -ge 509 ] 2>/dev/null || [ "$((TO + TM))" -ge 509 ] 2>/dev/null; then chk "no original timeline row lost (>= 509 outside scratch pages)" PASS; else chk "no original timeline row lost (>= 509 outside scratch pages, got $((TO + TM)))" FAIL; fi
+                echo "timeline rows: total=$T, non-markdown outside scratch pages=$TO, markdown-sourced outside scratch pages=$TM (baseline 719 total; startup materializes markdown timelines into rows)"
+                if [ "$TO" -ge 719 ] 2>/dev/null || [ "$((TO + TM))" -ge 719 ] 2>/dev/null; then chk "no original timeline row lost (>= 719 outside scratch pages)" PASS; else chk "no original timeline row lost (>= 719 outside scratch pages, got $((TO + TM)))" FAIL; fi
 
                 section "U6. live pages below chunker_version 4 (expect 0)"
                 V="$(qv "SELECT count(*) FROM pages WHERE deleted_at IS NULL AND chunker_version < 4")"; echo "pages below chunker 4 = $V"
@@ -955,7 +955,7 @@ spec:
             - name: RUNNER_MODE
               value: upgrade
             - name: RUNNER_RUN_ID
-              value: "20261127a"
+              value: "20261224a"
             - name: RUNNER_WAIT_ITERATIONS
               value: "480"
             - name: GBRAIN_MCP_URL
