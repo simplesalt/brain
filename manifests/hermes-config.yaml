@@ -172,6 +172,7 @@ mcp_servers:
         - open_loops
         - find_experts
         - resolve_slugs
+        - whois
         - capture
         - mark_page_for_deletion
         - propose_page_replacement

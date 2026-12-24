@@ -200,7 +200,7 @@ spec:
         # add-on pin in simplesalt/oci gbrain/pins.env); nothing is installed at start. This only copies
         # the image's admin dashboard assets out for admin-gate, which runs on a plain python image.
         - name: seed-admin-assets
-          image: ghcr.io/simplesalt/oci/gbrain:main@sha256:ef0dad13c558dfc4bec6c79a93e91281d4d3c4b1affbc3280edf689092e4371d
+          image: ghcr.io/simplesalt/oci/gbrain:main@sha256:97c91c5ad1bd8de67f5bc432ad7342ff4a1342a87adf9a4103f6ea36108649c3
           imagePullPolicy: IfNotPresent
           command: ["/bin/sh", "-c"]
           args:
@@ -213,7 +213,7 @@ spec:
               mountPath: /out
       containers:
         - name: gbrain
-          image: ghcr.io/simplesalt/oci/gbrain:main@sha256:ef0dad13c558dfc4bec6c79a93e91281d4d3c4b1affbc3280edf689092e4371d
+          image: ghcr.io/simplesalt/oci/gbrain:main@sha256:97c91c5ad1bd8de67f5bc432ad7342ff4a1342a87adf9a4103f6ea36108649c3
           imagePullPolicy: IfNotPresent
           command: ["/bin/sh", "-c"]
           args:
@@ -503,7 +503,7 @@ spec:
               mountPath: /google
               readOnly: true
         - name: autopilot
-          image: ghcr.io/simplesalt/oci/gbrain:main@sha256:ef0dad13c558dfc4bec6c79a93e91281d4d3c4b1affbc3280edf689092e4371d
+          image: ghcr.io/simplesalt/oci/gbrain:main@sha256:97c91c5ad1bd8de67f5bc432ad7342ff4a1342a87adf9a4103f6ea36108649c3
           imagePullPolicy: IfNotPresent
           command: ["/bin/sh", "-c"]
           args:
@@ -639,7 +639,7 @@ spec:
         # simplesalt/brain gbrain-addon: channel-neutral loop jobs (addon-loop-open, addon-loop-recheck)
         # on Minion queue "addon" (simplesalt/projects#838).
         - name: addon-worker
-          image: ghcr.io/simplesalt/oci/gbrain:main@sha256:ef0dad13c558dfc4bec6c79a93e91281d4d3c4b1affbc3280edf689092e4371d
+          image: ghcr.io/simplesalt/oci/gbrain:main@sha256:97c91c5ad1bd8de67f5bc432ad7342ff4a1342a87adf9a4103f6ea36108649c3
           imagePullPolicy: IfNotPresent
           command: ["gbrain-addon-worker"]
           # No readinessProbe on purpose: a failing add-on must not take gbrain's MCP off the Service.
@@ -988,7 +988,7 @@ spec:
           command: ["/bin/sh", "-c"]
           args:
             - |
-              GBRAIN_SHA=23fdb464a944cb95ec9e55ddaec68f7abdd8b3dc
+              GBRAIN_SHA=53b482504cfc37d5011f7e2259eb99357f650564
               STORED_VER=$(cat /opt/data/skills/.gbrain-version 2>/dev/null || echo "")
               if [ "$GBRAIN_SHA" != "$STORED_VER" ]; then
                 if (
