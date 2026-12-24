@@ -75,7 +75,7 @@ metadata:
     env: main
     capability: ai
 spec:
-  replicas: 1
+  replicas: 0
   strategy:
     type: Recreate
   selector:
@@ -405,6 +405,7 @@ metadata:
   annotations:
     kustomize.toolkit.fluxcd.io/force: enabled
 spec:
+  suspend: true
   activeDeadlineSeconds: 7200
   ttlSecondsAfterFinished: 86400
   backoffLimit: 0
