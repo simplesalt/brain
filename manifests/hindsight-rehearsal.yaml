@@ -207,6 +207,60 @@ data:
 
     print(f"RESULT: {'FAIL ' + ', '.join(failures) if failures else 'PASS'}")
     raise SystemExit(1 if failures else 0)
+  client.py: |
+    import importlib.metadata, json, os, time, urllib.request
+
+    BASE = os.environ['HINDSIGHT_URL']
+    assert 'rehearsal' in BASE
+    TO = os.environ['TO_VERSION']
+
+    def version():
+        try:
+            with urllib.request.urlopen(BASE + '/version', timeout=10) as r:
+                return json.loads(r.read())['api_version']
+        except Exception:
+            return None
+
+    end = time.time() + 1500
+    while version() != TO:
+        if time.time() > end:
+            raise SystemExit(f'FAIL rehearsal never reported {TO}')
+        time.sleep(10)
+
+    import hindsight_client
+    from hindsight_client import Hindsight
+    print(f"client version {importlib.metadata.version('hindsight-client')} from {hindsight_client.__file__}")
+    client = Hindsight(base_url=BASE, api_key='local', timeout=600)
+    failures = []
+    for name, run in [
+        ('retain', lambda: client.retain(bank_id='rehearsal-probe', content='Ottoline Vex locks the lamp room at dusk.', context='rehearsal')),
+        ('recall', lambda: client.recall(bank_id='hermes', query='gbrain upgrade', budget='mid', max_tokens=1024)),
+        ('reflect', lambda: client.reflect(bank_id='hermes', query='what is the state of the brain upgrade', budget='low')),
+    ]:
+        t0 = time.time()
+        try:
+            out = run()
+            size = len(getattr(out, 'results', None) or []) if name == 'recall' else len(getattr(out, 'text', '') or '') if name == 'reflect' else int(bool(getattr(out, 'success', False)))
+            ok = size > 0
+            print(f"{'PASS' if ok else 'FAIL'} {name} {size} in {time.time() - t0:.0f}s", flush=True)
+        except Exception as e:
+            ok = False
+            print(f'FAIL {name} {type(e).__name__}: {str(e)[:600]}', flush=True)
+        if not ok:
+            failures.append(name)
+    print(f"RESULT: {'FAIL ' + ', '.join(failures) if failures else 'PASS'}")
+    raise SystemExit(1 if failures else 0)
+  dbcheck.sh: |
+    set -u
+    . /scripts/dbsnapshot.sh
+    export PGAPPNAME=hindsight-rehearsal-dbcheck
+    i=0
+    until [ "$(q hindsight_rehearsal "SELECT version_num FROM alembic_version")" = "$HEAD" ]; do
+      i=$((i + 1))
+      if [ "$i" -ge 300 ]; then echo "FATAL: alembic_version never reached $HEAD"; dbsnapshot hindsight_rehearsal; echo "RESULT: FAIL"; exit 1; fi
+      sleep 5
+    done
+    dbsnapshot hindsight_rehearsal && echo "RESULT: PASS"
 ---
 apiVersion: batch/v1
 kind: Job
@@ -354,7 +408,7 @@ spec:
               memory: 128Mi
       containers:
         - name: hindsight
-          image: ghcr.io/vectorize-io/hindsight:latest@sha256:50311d02b4d5d2b7c5242bd336edf8735df8374eaad496a92f49c83b37d2aa06
+          image: ghcr.io/vectorize-io/hindsight:latest@sha256:469ca4b49bf3863ec383cc0c509483bb58180def7c6ae0e6a592dc27369c9ff5
           imagePullPolicy: IfNotPresent
           env:
             - name: PGPASSWORD
@@ -492,3 +546,133 @@ spec:
         - name: cfg
           configMap:
             name: hindsight-bank-config
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: hindsight-rehearsal-dbcheck
+  namespace: ssint-main-ai
+  labels:
+    entity: ssint
+    env: main
+    capability: ai
+spec:
+  activeDeadlineSeconds: 1800
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app: hindsight-rehearsal-dbcheck
+        entity: ssint
+        env: main
+        capability: ai
+        scheduling.simplesalt.company/class: work
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 26
+        runAsGroup: 26
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: dbcheck
+          image: ghcr.io/cloudnative-pg/postgresql:17.11-202609210816-standard-trixie
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "/scripts/dbcheck.sh"]
+          env:
+            - name: PGHOST
+              value: gbrain-pg-rehearsal-rw
+            - name: PGUSER
+              valueFrom:
+                secretKeyRef:
+                  name: gbrain-pg-rehearsal-app
+                  key: username
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: gbrain-pg-rehearsal-app
+                  key: password
+            - name: HEAD
+              value: kbtok1a2b3c4
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+      volumes:
+        - name: scripts
+          configMap:
+            name: hindsight-rehearsal-scripts
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: hindsight-rehearsal-client
+  namespace: ssint-main-ai
+  labels:
+    entity: ssint
+    env: main
+    capability: ai
+spec:
+  activeDeadlineSeconds: 2400
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app: hindsight-rehearsal-client
+        entity: ssint
+        env: main
+        capability: ai
+        scheduling.simplesalt.company/class: work
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10000
+        runAsGroup: 10000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: client
+          image: docker.io/nousresearch/hermes-agent:latest@sha256:fca358f12efd65bfaaca05884166f15c0e2788375ca30d77061ac1ebc96452b7
+          imagePullPolicy: IfNotPresent
+          command: ["/opt/hermes/.venv/bin/python", "/scripts/client.py"]
+          env:
+            - name: HINDSIGHT_URL
+              value: http://hindsight-rehearsal:8888
+            - name: TO_VERSION
+              value: "1.3.0"
+            - name: HOME
+              value: /tmp
+            - name: PYTHONUNBUFFERED
+              value: "1"
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+      volumes:
+        - name: scripts
+          configMap:
+            name: hindsight-rehearsal-scripts
