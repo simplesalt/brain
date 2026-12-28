@@ -160,11 +160,11 @@ spec:
           command: ["python3", "/check/check.py"]
           env:
             - name: CHECK_STOP
-              value: "hindsight-1.3.0-before"
+              value: "hindsight-1.3.0-after"
             - name: CHECK_PROMPT
               value: >-
                 Hindsight upgrade check. Make exactly these two read-only tool calls, one each, and then reply with one line per call
-                in the form "<tool>: OK" or "<tool>: FAILED <reason>": 1) hindsight_recall for "gbrain upgrade"; 2) hindsight_reflect
+                in the form "<tool>: OK <how many memories or characters it returned>" or "<tool>: FAILED <reason>": 1) hindsight_recall for "gbrain upgrade"; 2) hindsight_reflect
                 on "what is the state of the brain upgrade". Do not write, retain, send or change anything.
             - name: HERMES_URL
               value: "http://hermes-agent-web:8642"
