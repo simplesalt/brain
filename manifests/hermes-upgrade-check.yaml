@@ -160,10 +160,12 @@ spec:
           command: ["python3", "/check/check.py"]
           env:
             - name: CHECK_STOP
-              value: "hindsight-1.3.0-client-version"
+              value: "hindsight-1.3.0-before"
             - name: CHECK_PROMPT
               value: >-
-                Version check before a Hindsight upgrade. Use your terminal tool to run exactly this one read-only command, then reply with its raw output only: find / -path /proc -prune -o -type d -name 'hindsight_client*-info' -print 2>/dev/null. Do not write, retain, send, install or change anything.
+                Hindsight upgrade check. Make exactly these two read-only tool calls, one each, and then reply with one line per call
+                in the form "<tool>: OK" or "<tool>: FAILED <reason>": 1) hindsight_recall for "gbrain upgrade"; 2) hindsight_reflect
+                on "what is the state of the brain upgrade". Do not write, retain, send or change anything.
             - name: HERMES_URL
               value: "http://hermes-agent-web:8642"
             - name: PROXY_URL
