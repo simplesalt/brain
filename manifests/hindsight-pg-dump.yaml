@@ -148,7 +148,7 @@ spec:
               echo "hindsight-pg-dump: complete at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           env:
             - name: DUMP_LABEL
-              value: "pre-1.3.0-1228"
+              value: "pre-1.3.0-1228b"
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:
@@ -306,7 +306,7 @@ spec:
                   name: gbrain-pg-rehearsal-app
                   key: password
             - name: DUMP_LABEL
-              value: "pre-1.3.0-1228"
+              value: "pre-1.3.0-1228b"
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
