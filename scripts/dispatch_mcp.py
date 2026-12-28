@@ -273,7 +273,7 @@ def dispatch(args):
     return finish(status, f'{builder} did not take the work: {reason}', None, route)
 
 
-AGENT_NAMES = {'basis': 'Basis', 'cloud-basis': 'Cloud-Basis', 'brain': 'Brain', 'oci': 'OCI', 'projects': 'Projects'}
+AGENT_NAMES = {'basis': 'Basis', 'cloud-basis': 'Cloud-Basis', 'brain': 'Brain', 'harnesses': 'Harnesses', 'oci': 'OCI', 'projects': 'Projects'}
 
 TOOL = {
     'name': 'dispatch',

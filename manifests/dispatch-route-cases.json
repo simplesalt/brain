@@ -146,5 +146,21 @@
   {
     "expect": "oci",
     "text": "Builder chart releases ship a Podman Quadlet package"
+  },
+  {
+    "expect": "harnesses",
+    "text": "Publish a Claude harness image from the harnesses repo."
+  },
+  {
+    "expect": "harnesses",
+    "text": "Write a new Claude harness in simplesalt/harnesses and push it to GHCR."
+  },
+  {
+    "expect": "brain",
+    "text": "Change the harness digest pin in the build-oci builder release."
+  },
+  {
+    "expect": "brain",
+    "text": "Pin build-harnesses to a newly published harness digest."
   }
 ]

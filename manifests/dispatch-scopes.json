@@ -47,26 +47,29 @@
   "domain": [
     "App code is code. It is built into a container image and shipped with a Helm chart. Images and charts live in oci.",
     "The GitOps repos (basis, cloud-basis, brain) hold manifests and configuration only, deployed by Flux as written. They never hold app code.",
-    "brain holds app manifests, builder pod releases and their values, and the configuration of agent environments: the harness layers (settings, hooks, skills, prompts, and small glue such as a bash alias that blocks sed).",
+    "brain holds app manifests, builder pod releases and their values (including the harness digests they pin), and the configuration of agent environments: the harness layers held in brain (settings, hooks, skills, prompts, and small glue such as a bash alias that blocks sed).",
+    "harnesses authors Claude harnesses in simplesalt/harnesses and publishes them to GHCR as OCI filesystem images. Writing, changing or publishing a harness in the harnesses repo is harnesses work, not oci work. Pinning a harness digest in a builder release, and any harness still in brain (builder, project, desktop), is brain work.",
     "basis holds the platform every app runs on inside the cluster, including shared platform services (the flux MCP, the logs API and logs MCP, alerting, cluster health checks).",
     "cloud-basis owns Crossplane and its Cloudflare and GCP providers (even though they run in the cluster), every Cloudflare, Google Workspace and GCP account-level resource (zones, tunnels, Zero Trust, projects), and Kyverno policies that generate cloud resources. Questions about these are cloud-basis work, except one app's own DNS record or access policy, which stays with that app in brain.",
     "oci builds and owns these products: builder-sb, cred-rotator, cluster, gbrain, agentdb. Each product's own code, image and Helm chart are oci work, including what the product does at runtime.",
     "projects plans and coordinates, and writes Efforts. It changes no repo.",
-    "Moving a pinned version in the cluster is a pin change in brain: a builder release (build-basis, build-cloud-basis, build-brain, build-oci, build-projects, also with an ssint- prefix) to another chart version, or an app pin such as gbrain, hermes-agent or hindsight to another release.",
-    "Harness layers (builder, project, desktop) are brain's agent configuration. Building, publishing or changing a harness layer is layer app, target cluster."
+    "Moving a pinned version in the cluster is a pin change in brain: a builder release (build-basis, build-cloud-basis, build-brain, build-oci, build-projects, build-harnesses, also with an ssint- prefix) to another chart version or harness digest, or an app pin such as gbrain, hermes-agent or hindsight to another release.",
+    "The builder, project and desktop harness layers are still in brain and are brain's agent configuration. Building, publishing or changing one of them is layer app, target cluster."
   ],
   "builders": {
     "basis": "http://ssint-build-basis-dispatch:8080/dispatch",
     "cloud-basis": "http://ssint-build-cloud-basis-dispatch:8080/dispatch",
     "brain": "http://ssint-build-brain-dispatch:8080/dispatch",
     "oci": "http://ssint-build-oci-dispatch:8080/dispatch",
+    "harnesses": "http://ssint-build-harnesses-dispatch:8080/dispatch",
     "projects": "http://ssint-build-projects-dispatch:8080/dispatch"
   },
   "agents": {
     "basis": "the cluster-wide base stack: operator installs (cert-manager, Kyverno, CloudNativePG, observability), Kyverno cluster and cleanup policies, and platform services shared by every namespace (the flux MCP, the logs API and logs MCP, alerting, cluster health checks).",
     "cloud-basis": "Crossplane and its Cloudflare and GCP providers; Cloudflare resources (DNS, tunnels, Access apps and policies, Workers, Zero Trust); Google Workspace and GCP resources; the cluster MCP connector's routes into the cluster; Kyverno policies that generate Crossplane resources.",
-    "brain": "all app code, manifests and configuration for hosting storage, processing and agents in the cluster: Hermes, gbrain, Hindsight, Big AGI, collectors and ingest jobs, model config; builder pod releases and their values (chart pins, MCP config); builder policy published as harness layers (managed settings, hooks, skills, agent prompts); the Effort MCP and other app services in the ssint namespaces; image and chart pins for gbrain, hermes-agent and hindsight.",
+    "brain": "all app code, manifests and configuration for hosting storage, processing and agents in the cluster: Hermes, gbrain, Hindsight, Big AGI, collectors and ingest jobs, model config; builder pod releases and their values (chart pins, harness digest pins, MCP config); builder policy published as the harness layers held in brain (managed settings, hooks, skills, agent prompts); the Effort MCP and other app services in the ssint namespaces; image and chart pins for gbrain, hermes-agent and hindsight.",
     "oci": "building and publishing container images (builder-sb, cred-rotator, cluster, gbrain, agentdb); the builder Helm chart and its releases; node bootstrap and kube-vip.",
+    "harnesses": "authoring Claude harnesses in the simplesalt/harnesses repo and publishing them to GHCR as OCI filesystem images. Pinning harness digests in releases, and any harness still in brain, belong to brain.",
     "projects": "planning and coordinating cross-repo delivery; creating, splitting, updating and closing Efforts and their tasks; anything that fits no other agent."
   },
   "experiments": {
