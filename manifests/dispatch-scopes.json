@@ -48,13 +48,13 @@
     "App code is code. It is built into a container image and shipped with a Helm chart. Images and charts live in oci.",
     "The GitOps repos (basis, cloud-basis, brain) hold manifests and configuration only, deployed by Flux as written. They never hold app code.",
     "brain holds app manifests, builder pod releases and their values (including the harness digests they pin), and the configuration of agent environments: the harness layers held in brain (settings, hooks, skills, prompts, and small glue such as a bash alias that blocks sed).",
-    "harnesses authors Claude harnesses in simplesalt/harnesses and publishes them to GHCR as OCI filesystem images. Writing, changing or publishing a harness in the harnesses repo is harnesses work, not oci work. Pinning a harness digest in a builder release, and any harness still in brain (builder, project, desktop), is brain work.",
     "basis holds the platform every app runs on inside the cluster, including shared platform services (the flux MCP, the logs API and logs MCP, alerting, cluster health checks).",
     "cloud-basis owns Crossplane and its Cloudflare and GCP providers (even though they run in the cluster), every Cloudflare, Google Workspace and GCP account-level resource (zones, tunnels, Zero Trust, projects), and Kyverno policies that generate cloud resources. Questions about these are cloud-basis work, except one app's own DNS record or access policy, which stays with that app in brain.",
     "oci builds and owns these products: builder-sb, cred-rotator, cluster, gbrain, agentdb. Each product's own code, image and Helm chart are oci work, including what the product does at runtime.",
     "projects plans and coordinates, and writes Efforts. It changes no repo.",
     "Moving a pinned version in the cluster is a pin change in brain: a builder release (build-basis, build-cloud-basis, build-brain, build-oci, build-projects, build-harnesses, also with an ssint- prefix) to another chart version or harness digest, or an app pin such as gbrain, hermes-agent or hindsight to another release.",
-    "The builder, project and desktop harness layers are still in brain and are brain's agent configuration. Building, publishing or changing one of them is layer app, target cluster."
+    "The builder, project and desktop harnesses, also called the agent harnesses, the harness layers or the brain harness, live in brain and not in simplesalt/harnesses. Writing, changing or publishing any of them, including to GHCR, is brain work: layer app, target cluster. Pinning a harness digest in a builder release is also brain work.",
+    "simplesalt/harnesses is a separate repo, owned by harnesses. A task is harnesses work only when it names that repo (simplesalt/harnesses, the harnesses repo), or asks for a new Claude harness that is none of the builder, project or desktop harnesses. harnesses authors those and publishes them to GHCR as OCI filesystem images; that is not oci work."
   ],
   "builders": {
     "basis": "http://ssint-build-basis-dispatch:8080/dispatch",
