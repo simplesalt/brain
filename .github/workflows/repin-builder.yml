@@ -29,7 +29,6 @@ jobs:
           ref: main
 
       - name: Repin builder HelmReleases
-        id: repin
         env:
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
@@ -42,16 +41,13 @@ jobs:
           fi
           output=$(python3 scripts/repin-builder.py "${arguments[@]}")
           echo "${output}"
-          last_line=$(tail -n 1 <<<"${output}")
-          echo "version=${last_line##* }" >> "${GITHUB_OUTPUT}"
+          echo "${output}" > "${RUNNER_TEMP}/repin.txt"
           while IFS= read -r line; do
             echo "- ${summary_prefix}${line}" >> "${GITHUB_STEP_SUMMARY}"
           done <<<"${output}"
 
       - name: Commit and push
         if: ${{ inputs.dry_run != true }}
-        env:
-          BUILDER_VERSION: ${{ steps.repin.outputs.version }}
         run: |
           set -euo pipefail
           if [ -z "$(git status --porcelain)" ]; then
@@ -61,7 +57,9 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
           git add manifests/coding-rc.yaml manifests/coding-fe.yaml
-          git commit -m "chore(coding): repin every builder pod to builder ${BUILDER_VERSION}"
+          printf 'chore(coding): repin builder pods to the newest builder chart and harness\n\n' \
+            | cat - "${RUNNER_TEMP}/repin.txt" \
+            | git commit -F -
           attempt=1
           until git push origin HEAD:main; do
             if [ "${attempt}" -ge 4 ]; then
