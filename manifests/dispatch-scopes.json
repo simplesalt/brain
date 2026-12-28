@@ -53,8 +53,8 @@
     "oci builds and owns these products: builder-sb, cred-rotator, cluster, gbrain, agentdb. Each product's own code, image and Helm chart are oci work, including what the product does at runtime.",
     "projects plans and coordinates, and writes Efforts. It changes no repo.",
     "Moving a pinned version in the cluster is a pin change in brain: a builder release (build-basis, build-cloud-basis, build-brain, build-oci, build-projects, build-harnesses, also with an ssint- prefix) to another chart version or harness digest, or an app pin such as gbrain, hermes-agent or hindsight to another release.",
-    "The builder, project and desktop harnesses, also called the agent harnesses, the harness layers or the brain harness, live in brain and not in simplesalt/harnesses. Writing, changing or publishing any of them, including to GHCR, is brain work: layer app, target cluster. Pinning a harness digest in a builder release is also brain work.",
-    "simplesalt/harnesses is a separate repo, owned by harnesses. A task is harnesses work only when it names that repo (simplesalt/harnesses, the harnesses repo), or asks for a new Claude harness that is none of the builder, project or desktop harnesses. harnesses authors those and publishes them to GHCR as OCI filesystem images; that is not oci work."
+    "harnesses owns the separate repo simplesalt/harnesses. Choose harnesses only when the task names that repo (simplesalt/harnesses, or \"the harnesses repo\") or asks for a brand-new Claude harness; that is not oci work.",
+    "The builder, project and desktop harnesses (also called the agent harnesses, harness layers, harness folders or the brain harness) are in brain, not in simplesalt/harnesses. Everything about them is brain work, layer app, target cluster: writing them, changing them, publishing their folders as OCI layers to ghcr, or pinning a harness digest."
   ],
   "builders": {
     "basis": "http://ssint-build-basis-dispatch:8080/dispatch",
