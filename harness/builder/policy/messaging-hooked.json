@@ -3,6 +3,7 @@
     "ssint-build-basis",
     "ssint-build-brain",
     "ssint-build-cloud-basis",
+    "ssint-build-harnesses",
     "ssint-build-oci",
     "fe-build-cloud-basis"
   ]
