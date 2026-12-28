@@ -2,7 +2,7 @@ SCRIPT_DIR_LIB_EFFORT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "$SCRIPT_DIR_LIB_EFFORT/lib-project.sh"
 
 EFFORT_TYPES="Feature Bug Analysis Advisory"
-EFFORT_BANKS="Dylan Russ ssint-build-basis ssint-build-brain ssint-build-cloud-basis ssint-build-oci ssint-build-projects"
+EFFORT_BANKS="Dylan Russ ssint-build-basis ssint-build-brain ssint-build-cloud-basis ssint-build-harnesses ssint-build-oci ssint-build-projects"
 
 validate_effort_type() {
   local t="$1" name

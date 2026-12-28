@@ -11,7 +11,7 @@ REPO_NODE_ID = "R_1"
 STATUSES = ["Planning", "Doing", "Blocked", "Review", "Paused", "Deferred", "Done", "Cancelled"]
 ASSIGNEES = [
     "Dylan", "Russ", "ssint-build-basis", "ssint-build-brain",
-    "ssint-build-cloud-basis", "ssint-build-oci", "ssint-build-projects",
+    "ssint-build-cloud-basis", "ssint-build-harnesses", "ssint-build-oci", "ssint-build-projects",
 ]
 ISSUE_TYPES = ["Feature", "Bug", "Analysis", "Advisory"]
 FIELDS = {
