@@ -418,7 +418,7 @@ spec:
               memory: 128Mi
       containers:
         - name: hindsight
-          image: ghcr.io/vectorize-io/hindsight:latest@sha256:50311d02b4d5d2b7c5242bd336edf8735df8374eaad496a92f49c83b37d2aa06
+          image: ghcr.io/vectorize-io/hindsight:latest@sha256:469ca4b49bf3863ec383cc0c509483bb58180def7c6ae0e6a592dc27369c9ff5
           imagePullPolicy: IfNotPresent
           env:
             - name: PGPASSWORD
