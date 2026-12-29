@@ -30,7 +30,7 @@ jobs:
       - name: Repin builder HelmReleases
         env:
           DRY_RUN: ${{ inputs.dry_run }}
-          GHCR_READ_TOKEN: ${{ secrets.GHCR_READ_TOKEN }}
+          GHACTIONSPRIVATEPACKAGEREAD: ${{ secrets.GHACTIONSPRIVATEPACKAGEREAD }}
         run: |
           set -euo pipefail
           arguments=()

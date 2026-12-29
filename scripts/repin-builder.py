@@ -19,7 +19,7 @@ HARNESSES = (
     ("builder harness", "simplesalt/harnesses/builder"),
     ("project harness", "simplesalt/harnesses/project-agent"),
 )
-HARNESS_TOKEN_VARIABLE = "GHCR_READ_TOKEN"
+HARNESS_TOKEN_VARIABLE = "GHACTIONSPRIVATEPACKAGEREAD"
 HARNESS_TAG = "latest"
 MANIFEST_MEDIA_TYPE = "application/vnd.oci.image.manifest.v1+json"
 REQUEST_ATTEMPTS = 3
