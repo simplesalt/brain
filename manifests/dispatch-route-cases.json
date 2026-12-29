@@ -29,7 +29,7 @@
   },
   {
     "expect": "brain",
-    "text": "Please change the agent harnesses so that: in the builder harness, every builder session has a skill for asking a clarifying question when a task is ambiguous, builder sessions are stopped from editing structured files with sed, and the builder agent prompt tells each builder to report back to whoever gave it the task when it finishes; in the project harness, the project agent only plans and delegates and never edits repos itself."
+    "text": "Please change the builder harness so that every builder session has a skill for asking a clarifying question when a task is ambiguous, builder sessions are stopped from editing structured files with sed, and the builder agent prompt tells each builder to report back to whoever gave it the task when it finishes."
   },
   {
     "expect": "brain",
@@ -96,7 +96,7 @@
     "text": "Move build cloud basis to 0.56.0."
   },
   {
-    "expect": "brain",
+    "expect": "harnesses",
     "text": "Publish the project harness layer."
   },
   {
@@ -162,5 +162,17 @@
   {
     "expect": "brain",
     "text": "Pin build-harnesses to a newly published harness digest."
+  },
+  {
+    "expect": "harnesses",
+    "text": "In the project harness, the project agent only plans and delegates and never edits repos itself."
+  },
+  {
+    "expect": "harnesses",
+    "text": "Change the project agent harness so its sweep skill also reports stale Efforts."
+  },
+  {
+    "expect": "brain",
+    "text": "Pin build-projects-agent-test to a newly published project agent harness digest."
   }
 ]
