@@ -21,6 +21,7 @@ concurrency:
 jobs:
   repin:
     runs-on: ubuntu-latest
+    environment: repin-builder
     timeout-minutes: 10
     steps:
       - name: Check out main
@@ -31,6 +32,7 @@ jobs:
       - name: Repin builder HelmReleases
         env:
           DRY_RUN: ${{ inputs.dry_run }}
+          PROJECT_HARNESS_TOKEN: ${{ secrets.PROJECT_HARNESS_PULL_TOKEN }}
         run: |
           set -euo pipefail
           arguments=()
@@ -44,6 +46,9 @@ jobs:
           echo "${output}" > "${RUNNER_TEMP}/repin.txt"
           while IFS= read -r line; do
             echo "- ${summary_prefix}${line}" >> "${GITHUB_STEP_SUMMARY}"
+            case "${line}" in
+              "project harness skipped:"*) echo "::warning title=Project harness not repinned::${line}" ;;
+            esac
           done <<<"${output}"
 
       - name: Commit and push

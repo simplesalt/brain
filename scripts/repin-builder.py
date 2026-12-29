@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 import argparse
+import base64
+import http.client
 import json
 import os
 import re
@@ -15,6 +17,10 @@ REGISTRY_HOST = "https://ghcr.io"
 CHART_REPOSITORY = "simplesalt/charts/builder"
 HARNESS_REPOSITORY = "simplesalt/brain/harness/builder"
 HARNESS_IMAGE = f"ghcr.io/{HARNESS_REPOSITORY}"
+PROJECT_HARNESS_REPOSITORY = "simplesalt/harnesses/project-agent"
+PROJECT_HARNESS_IMAGE = f"ghcr.io/{PROJECT_HARNESS_REPOSITORY}"
+PROJECT_HARNESS_TOKEN_VARIABLE = "PROJECT_HARNESS_TOKEN"
+PROJECT_HARNESS_TAG = "latest"
 MANIFEST_MEDIA_TYPE = "application/vnd.oci.image.manifest.v1+json"
 REQUEST_ATTEMPTS = 3
 
@@ -26,10 +32,13 @@ MANIFEST_FILES = (
 
 SELECT_BUILDER_RELEASES = 'select(.kind == "HelmRelease" and .spec.chart.spec.chart == "builder")'
 CHART_VERSION_FIELD = ".spec.chart.spec.version"
-HARNESS_DIGEST_FIELD = f'.spec.values.harness.images[] | select(.repository == "{HARNESS_IMAGE}") | .digest'
 PLAIN_VERSION = re.compile(r"^\d+\.\d+\.\d+$")
 IMAGE_DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
 NEXT_LINK = re.compile(r"<([^>]+)>\s*;\s*rel=\"?next\"?")
+
+
+class RegistryError(Exception):
+    pass
 
 
 def open_with_retries(request):
@@ -38,13 +47,17 @@ def open_with_retries(request):
             return urllib.request.urlopen(request, timeout=30)
         except (urllib.error.URLError, TimeoutError, OSError) as error:
             if attempt == REQUEST_ATTEMPTS:
-                raise SystemExit(f"registry request failed: {request.full_url}: {error}")
+                raise RegistryError(f"registry request failed: {request.full_url}: {error}")
             time.sleep(2 * attempt)
 
 
-def registry_headers(repository):
+def registry_headers(repository, password=None):
     scope = urllib.parse.quote(f"repository:{repository}:pull", safe=":/")
-    with open_with_retries(urllib.request.Request(f"{REGISTRY_HOST}/token?scope={scope}")) as response:
+    request = urllib.request.Request(f"{REGISTRY_HOST}/token?scope={scope}")
+    if password:
+        credentials = f"{os.environ.get('GITHUB_ACTOR', 'token')}:{password}"
+        request.add_header("Authorization", "Basic " + base64.b64encode(credentials.encode()).decode())
+    with open_with_retries(request) as response:
         return {"Authorization": f"Bearer {json.load(response)['token']}", "Accept": MANIFEST_MEDIA_TYPE}
 
 
@@ -59,7 +72,7 @@ def published_versions(repository, headers):
         url = urllib.parse.urljoin(url, next_link.group(1)) if next_link else None
     versions = [tag for tag in tags if PLAIN_VERSION.match(tag)]
     if not versions:
-        raise SystemExit(f"no X.Y.Z tags published for {repository}")
+        raise RegistryError(f"no X.Y.Z tags published for {repository}")
     return versions
 
 
@@ -68,7 +81,7 @@ def published_digest(repository, headers, tag):
     with open_with_retries(request) as response:
         digest = response.headers.get("Docker-Content-Digest", "")
     if not IMAGE_DIGEST.match(digest):
-        raise SystemExit(f"registry gave no digest for {repository}:{tag}")
+        raise RegistryError(f"registry gave no digest for {repository}:{tag}")
     return digest
 
 
@@ -85,12 +98,21 @@ def newest_chart_version(ceiling):
     return max(versions, key=version_key)
 
 
-def harness_digests():
-    headers = registry_headers(HARNESS_REPOSITORY)
+def harness_digests(repository, headers):
     return {
-        version: published_digest(HARNESS_REPOSITORY, headers, version)
-        for version in published_versions(HARNESS_REPOSITORY, headers)
+        version: published_digest(repository, headers, version)
+        for version in published_versions(repository, headers)
     }
+
+
+def project_harness_target(password):
+    headers = registry_headers(PROJECT_HARNESS_REPOSITORY, password)
+    latest = published_digest(PROJECT_HARNESS_REPOSITORY, headers, PROJECT_HARNESS_TAG)
+    digests = harness_digests(PROJECT_HARNESS_REPOSITORY, headers)
+    matching = [version for version, digest in digests.items() if digest == latest]
+    if not matching:
+        raise RegistryError(f"{PROJECT_HARNESS_TAG} ({latest}) is not the digest of any X.Y.Z tag")
+    return digests, max(matching, key=version_key)
 
 
 def release_pins(path, field):
@@ -126,29 +148,42 @@ def plan_chart_moves(target):
     return moves, held
 
 
-def plan_harness_moves(digests, target):
+def plan_harness_moves(image, label, digests, target):
+    field = f'.spec.values.harness.images[] | select(.repository == "{image}") | .digest'
     versions = {digest: version for version, digest in sorted(digests.items(), key=lambda item: version_key(item[0]))}
     moves, held, found = [], [], 0
     for path in MANIFEST_FILES:
-        for name, old in release_pins(path, HARNESS_DIGEST_FIELD):
+        for name, old in release_pins(path, field):
             found += 1
             if old == digests[target]:
                 continue
             old_version = versions.get(old)
             if old_version and version_key(old_version) < version_key(target):
-                moves.append((path, name, HARNESS_DIGEST_FIELD, digests[target],
-                              f"{name}: harness {old_version} -> {target} ({digests[target]})"))
+                moves.append((path, name, field, digests[target],
+                              f"{name}: {label} {old_version} -> {target} ({digests[target]})"))
             else:
-                held.append(f"{name}: harness held at {old}, not an older published version than {target}")
+                held.append(f"{name}: {label} held at {old}, not an older published version than {target}")
+    return moves, held, found
+
+
+def plan_project_harness_moves():
+    password = os.environ.get(PROJECT_HARNESS_TOKEN_VARIABLE, "").strip()
+    if not password:
+        return [], [f"project harness skipped: {PROJECT_HARNESS_TOKEN_VARIABLE} is not set"]
+    try:
+        digests, target = project_harness_target(password)
+    except (RegistryError, OSError, ValueError, KeyError, http.client.HTTPException) as error:
+        return [], [f"project harness skipped: {error}"]
+    moves, held, found = plan_harness_moves(PROJECT_HARNESS_IMAGE, "project harness", digests, target)
     if not found:
-        raise SystemExit(f"no builder HelmRelease mounts {HARNESS_IMAGE}")
-    return moves, held
+        return [], [f"project harness skipped: no builder HelmRelease mounts {PROJECT_HARNESS_IMAGE}"]
+    return moves, held or ([] if moves else [f"project harness is already at {target}"])
 
 
 def main():
     parser = argparse.ArgumentParser(
         description="Move every builder HelmRelease up to the newest published builder chart and, where it mounts it, "
-                    "the newest published builder harness; never lower either.")
+                    "the newest published builder harness or the project harness tagged latest; never lower any.")
     parser.add_argument("--dry-run", action="store_true", help="print the moves without writing")
     parser.add_argument("--below", default=os.environ.get("BUILDER_VERSION_CEILING", ""),
                         help="ignore published chart versions at or above this X.Y.Z")
@@ -157,14 +192,17 @@ def main():
         raise SystemExit(f"--below must be X.Y.Z, got {args.below!r}")
 
     chart_target = newest_chart_version(args.below)
-    digests = harness_digests()
+    digests = harness_digests(HARNESS_REPOSITORY, registry_headers(HARNESS_REPOSITORY))
     harness_target = max(digests, key=version_key)
 
     chart_moves, chart_held = plan_chart_moves(chart_target)
-    harness_moves, harness_held = plan_harness_moves(digests, harness_target)
-    moves = chart_moves + harness_moves
+    harness_moves, harness_held, harness_found = plan_harness_moves(HARNESS_IMAGE, "harness", digests, harness_target)
+    if not harness_found:
+        raise SystemExit(f"no builder HelmRelease mounts {HARNESS_IMAGE}")
+    project_moves, project_held = plan_project_harness_moves()
+    moves = chart_moves + harness_moves + project_moves
 
-    for line in chart_held + harness_held:
+    for line in chart_held + harness_held + project_held:
         print(line)
     if not moves:
         print(f"no builder release moves up; newest chart is {chart_target}, newest harness is {harness_target}")
@@ -178,4 +216,7 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except RegistryError as error:
+        sys.exit(str(error))
