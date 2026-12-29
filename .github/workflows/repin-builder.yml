@@ -11,9 +11,6 @@ on:
         type: boolean
         default: false
 
-permissions:
-  contents: write
-
 concurrency:
   group: repin-builder
   cancel-in-progress: false
@@ -21,7 +18,9 @@ concurrency:
 jobs:
   repin:
     runs-on: ubuntu-latest
-    environment: repin-builder
+    permissions:
+      contents: write
+      packages: read
     timeout-minutes: 10
     steps:
       - name: Check out main
@@ -32,7 +31,7 @@ jobs:
       - name: Repin builder HelmReleases
         env:
           DRY_RUN: ${{ inputs.dry_run }}
-          PROJECT_HARNESS_TOKEN: ${{ secrets.PROJECT_HARNESS_PULL_TOKEN }}
+          PROJECT_HARNESS_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           arguments=()
