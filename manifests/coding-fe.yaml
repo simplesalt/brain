@@ -91,6 +91,36 @@ data:
       }
     }
 ---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: ghcr-pull-fe
+  namespace: ssint-main-coding
+  labels:
+    entity: fe
+    env: main
+    capability: coding
+spec:
+  interval: 10m
+  retryInterval: 1m
+  sourceRef:
+    kind: GitRepository
+    name: brain
+    namespace: flux-system
+  path: ./ghcr-pull
+  targetNamespace: fe-main-coding
+  prune: true
+  wait: false
+  commonMetadata:
+    labels:
+      entity: fe
+      env: main
+      capability: coding
+  postBuild:
+    substituteFrom:
+      - kind: Secret
+        name: ghcr-token
+---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
