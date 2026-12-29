@@ -165,7 +165,7 @@
   },
   {
     "expect": "harnesses",
-    "text": "In the project harness, the project agent only plans and delegates and never edits repos itself."
+    "text": "Change the project harness so that the project agent only plans and delegates and never edits repos itself."
   },
   {
     "expect": "harnesses",
