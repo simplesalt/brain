@@ -28,11 +28,11 @@
     "text": "List the files in the builder chart."
   },
   {
-    "expect": "brain",
+    "expect": "harnesses",
     "text": "Please change the builder harness so that every builder session has a skill for asking a clarifying question when a task is ambiguous, builder sessions are stopped from editing structured files with sed, and the builder agent prompt tells each builder to report back to whoever gave it the task when it finishes."
   },
   {
-    "expect": "brain",
+    "expect": "harnesses",
     "text": "The builder harness needs these changes (Effort simplesalt/projects#989): no approval gates; no Effort tracking hooks; one builder agent on latest Sonnet, compaction off; 75% context handoff; only report-problem skill; bash aliases work; no file access outside the repo."
   },
   {
@@ -44,7 +44,7 @@
     "text": "The builder image entrypoint fails to restore the bridge pointer after a restart (brain 9131682 reverted a workaround). Make restarts keep the session environment."
   },
   {
-    "expect": "brain",
+    "expect": "harnesses",
     "text": "Publish the builder harness folders as OCI layers to ghcr whenever they change."
   },
   {
@@ -84,7 +84,7 @@
     "text": "Move the cloud-basis builder's release to builder chart 0.56.0."
   },
   {
-    "expect": "brain",
+    "expect": "harnesses",
     "text": "Add a skill to the brain harness that lets builders ask for a review."
   },
   {
@@ -100,11 +100,11 @@
     "text": "Publish the project harness layer."
   },
   {
-    "expect": "brain",
+    "expect": "harnesses",
     "text": "Publish the desktop harness layer."
   },
   {
-    "expect": "brain",
+    "expect": "harnesses",
     "text": "Publish the builder harness layers."
   },
   {
