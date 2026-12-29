@@ -254,6 +254,9 @@ spec:
           memory: 512Mi
     hindsight:
       bankId: ssint-build-projects
+    storage:
+      claude:
+        sizeLimit: 300Mi
     skelOverride:
       enabled: false
     podAnnotations:
