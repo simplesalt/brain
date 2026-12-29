@@ -20,6 +20,8 @@ metadata:
     capability: coding
     reconcile.fluxcd.io/watch: Enabled
 type: Opaque
+stringData:
+  token: not-a-real-token-first
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
