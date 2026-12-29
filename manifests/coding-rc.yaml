@@ -238,14 +238,16 @@ spec:
       retries: 3
     disableWait: true
   upgrade:
-    timeout: 10m
+    timeout: 15m
     remediation:
-      retries: 3
-    disableWait: true
+      retries: 0
+      remediateLastFailure: true
+      strategy: rollback
+    disableWait: false
   values:
     repo:
       slug: projects
-      ref: main
+      enabled: false
     oauthSecret:
       create: true
     resources:
@@ -255,36 +257,7 @@ spec:
     hindsight:
       bankId: ssint-build-projects
     skelOverride:
-      enabled: true
-      create: true
-      content: |
-        {
-          "mcpServers": {
-            "flux": {
-              "type": "http",
-              "url": "http://mcp-flux.flux-system:9090/mcp"
-            },
-            "cloudflare": {
-              "type": "http",
-              "url": "https://mcp.cloudflare.com/mcp",
-              "headers": {
-                "Authorization": "Bearer ${CLOUDFLARE_API_TOKEN}"
-              }
-            },
-            "efforts": {
-              "type": "http",
-              "url": "http://efforts.ssint-main-efforts.svc:8080/mcp/coordinator"
-            },
-            "logs": {
-              "type": "http",
-              "url": "http://logs-mcp.cluster-main-observability:8080/mcp"
-            },
-            "dispatch": {
-              "type": "http",
-              "url": "http://dispatch.ssint-main-coding:8080/mcp"
-            }
-          }
-        }
+      enabled: false
     podAnnotations:
       simplesalt.company/restart-epoch: "1"
     extraEnv:
@@ -292,6 +265,12 @@ spec:
         value: "1"
       - name: CLAUDE_CODE_PLUGIN_CACHE_DIR
         value: /tmp/claude-plugins
+    harness:
+      images:
+        - name: claude-code
+          repository: ghcr.io/simplesalt/harnesses/project-agent
+          digest: sha256:6c699c442c0704f711b1ee098fd1964cd6e3631f0646df90226582bce484f67f
+          pullSecret: ghcr-pull
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
