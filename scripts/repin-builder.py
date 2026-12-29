@@ -15,12 +15,12 @@ from pathlib import Path
 
 REGISTRY_HOST = "https://ghcr.io"
 CHART_REPOSITORY = "simplesalt/charts/builder"
-HARNESS_REPOSITORY = "simplesalt/brain/harness/builder"
-HARNESS_IMAGE = f"ghcr.io/{HARNESS_REPOSITORY}"
-PROJECT_HARNESS_REPOSITORY = "simplesalt/harnesses/project-agent"
-PROJECT_HARNESS_IMAGE = f"ghcr.io/{PROJECT_HARNESS_REPOSITORY}"
-PROJECT_HARNESS_TOKEN_VARIABLE = "PROJECT_HARNESS_TOKEN"
-PROJECT_HARNESS_TAG = "latest"
+HARNESSES = (
+    ("builder harness", "simplesalt/harnesses/builder"),
+    ("project harness", "simplesalt/harnesses/project-agent"),
+)
+HARNESS_TOKEN_VARIABLE = "GHCR_READ_TOKEN"
+HARNESS_TAG = "latest"
 MANIFEST_MEDIA_TYPE = "application/vnd.oci.image.manifest.v1+json"
 REQUEST_ATTEMPTS = 3
 
@@ -105,13 +105,13 @@ def harness_digests(repository, headers):
     }
 
 
-def project_harness_target(password):
-    headers = registry_headers(PROJECT_HARNESS_REPOSITORY, password)
-    latest = published_digest(PROJECT_HARNESS_REPOSITORY, headers, PROJECT_HARNESS_TAG)
-    digests = harness_digests(PROJECT_HARNESS_REPOSITORY, headers)
+def latest_harness(repository, password):
+    headers = registry_headers(repository, password)
+    latest = published_digest(repository, headers, HARNESS_TAG)
+    digests = harness_digests(repository, headers)
     matching = [version for version, digest in digests.items() if digest == latest]
     if not matching:
-        raise RegistryError(f"{PROJECT_HARNESS_TAG} ({latest}) is not the digest of any X.Y.Z tag")
+        raise RegistryError(f"{HARNESS_TAG} ({latest}) is not the digest of any X.Y.Z tag")
     return digests, max(matching, key=version_key)
 
 
@@ -166,24 +166,25 @@ def plan_harness_moves(image, label, digests, target):
     return moves, held, found
 
 
-def plan_project_harness_moves():
-    password = os.environ.get(PROJECT_HARNESS_TOKEN_VARIABLE, "").strip()
+def plan_latest_harness_moves(label, repository):
+    password = os.environ.get(HARNESS_TOKEN_VARIABLE, "").strip()
     if not password:
-        return [], [f"project harness skipped: {PROJECT_HARNESS_TOKEN_VARIABLE} is not set"]
+        return [], [f"{label} skipped: {HARNESS_TOKEN_VARIABLE} is not set"]
     try:
-        digests, target = project_harness_target(password)
+        digests, target = latest_harness(repository, password)
     except (RegistryError, OSError, ValueError, KeyError, http.client.HTTPException) as error:
-        return [], [f"project harness skipped: {error}"]
-    moves, held, found = plan_harness_moves(PROJECT_HARNESS_IMAGE, "project harness", digests, target)
+        return [], [f"{label} skipped: {error}"]
+    image = f"ghcr.io/{repository}"
+    moves, held, found = plan_harness_moves(image, label, digests, target)
     if not found:
-        return [], [f"project harness skipped: no builder HelmRelease mounts {PROJECT_HARNESS_IMAGE}"]
-    return moves, held or ([] if moves else [f"project harness is already at {target}"])
+        return [], [f"{label} skipped: no builder HelmRelease mounts {image}"]
+    return moves, held or ([] if moves else [f"{label} is already at {target}"])
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Move every builder HelmRelease up to the newest published builder chart and, where it mounts it, "
-                    "the newest published builder harness or the project harness tagged latest; never lower any.")
+        description="Move every builder HelmRelease up to the newest published builder chart and, where it mounts one, "
+                    "the builder or project harness tagged latest; never lower any.")
     parser.add_argument("--dry-run", action="store_true", help="print the moves without writing")
     parser.add_argument("--below", default=os.environ.get("BUILDER_VERSION_CEILING", ""),
                         help="ignore published chart versions at or above this X.Y.Z")
@@ -192,20 +193,16 @@ def main():
         raise SystemExit(f"--below must be X.Y.Z, got {args.below!r}")
 
     chart_target = newest_chart_version(args.below)
-    digests = harness_digests(HARNESS_REPOSITORY, registry_headers(HARNESS_REPOSITORY))
-    harness_target = max(digests, key=version_key)
+    moves, held = plan_chart_moves(chart_target)
+    for label, repository in HARNESSES:
+        harness_moves, harness_held = plan_latest_harness_moves(label, repository)
+        moves += harness_moves
+        held += harness_held
 
-    chart_moves, chart_held = plan_chart_moves(chart_target)
-    harness_moves, harness_held, harness_found = plan_harness_moves(HARNESS_IMAGE, "harness", digests, harness_target)
-    if not harness_found:
-        raise SystemExit(f"no builder HelmRelease mounts {HARNESS_IMAGE}")
-    project_moves, project_held = plan_project_harness_moves()
-    moves = chart_moves + harness_moves + project_moves
-
-    for line in chart_held + harness_held + project_held:
+    for line in held:
         print(line)
     if not moves:
-        print(f"no builder release moves up; newest chart is {chart_target}, newest harness is {harness_target}")
+        print(f"no builder release moves up; newest chart is {chart_target}")
         return 0
 
     for path, name, field, value, line in moves:

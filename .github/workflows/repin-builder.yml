@@ -20,7 +20,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      packages: read
     timeout-minutes: 10
     steps:
       - name: Check out main
@@ -31,7 +30,7 @@ jobs:
       - name: Repin builder HelmReleases
         env:
           DRY_RUN: ${{ inputs.dry_run }}
-          PROJECT_HARNESS_TOKEN: ${{ github.token }}
+          GHCR_READ_TOKEN: ${{ secrets.GHCR_READ_TOKEN }}
         run: |
           set -euo pipefail
           arguments=()
@@ -46,7 +45,7 @@ jobs:
           while IFS= read -r line; do
             echo "- ${summary_prefix}${line}" >> "${GITHUB_STEP_SUMMARY}"
             case "${line}" in
-              "project harness skipped:"*) echo "::warning title=Project harness not repinned::${line}" ;;
+              *"harness skipped:"*) echo "::warning title=Harness not repinned::${line}" ;;
             esac
           done <<<"${output}"
 
