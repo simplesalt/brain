@@ -238,12 +238,10 @@ spec:
       retries: 3
     disableWait: true
   upgrade:
-    timeout: 15m
+    timeout: 10m
     remediation:
-      retries: 0
-      remediateLastFailure: true
-      strategy: rollback
-    disableWait: false
+      retries: 3
+    disableWait: true
   values:
     repo:
       slug: projects
