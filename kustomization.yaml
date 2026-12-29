@@ -29,6 +29,7 @@ resources:
   - manifests/hermes-msg.yaml
   - manifests/duxsoup-ingest.yaml
   - manifests/coding.yaml
+  - manifests/ghcr-pull-rehearsal.yaml
   - manifests/coding-rc.yaml
   - manifests/coding-fe.yaml
   - manifests/cloudflare-zero-trust-main.yaml
