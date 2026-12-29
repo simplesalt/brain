@@ -54,7 +54,7 @@
     "projects plans and coordinates, and writes Efforts. It changes no repo.",
     "Moving a pinned version in the cluster is a pin change in brain: a builder release (build-basis, build-cloud-basis, build-brain, build-oci, build-projects, build-harnesses, also with an ssint- prefix) to another chart version or harness digest, or an app pin such as gbrain, hermes-agent or hindsight to another release.",
     "harnesses owns the separate repo simplesalt/harnesses, which holds the project agent harness (also called the project harness: the project agent's settings, hooks, skills, prompt and scripts). Writing, changing or publishing the project agent harness is harnesses work. Otherwise choose harnesses only when the task names that repo (simplesalt/harnesses, or \"the harnesses repo\") or asks for a brand-new Claude harness. None of this is oci work.",
-    "The builder and desktop harnesses (also called the brain harness; harness layers or harness folders with no other name mean these) are in brain, not in simplesalt/harnesses. Everything about them is brain work, layer app, target cluster: writing them, changing them, or publishing their folders as OCI layers to ghcr. Pinning any harness digest in a release, including the project agent harness's, is brain work."
+    "The builder and desktop harnesses (also called harness layers, harness folders or the brain harness) are in brain, not in simplesalt/harnesses. Everything about them is brain work, layer app, target cluster: writing them, changing them, publishing their folders as OCI layers to ghcr, or pinning a harness digest. Pinning the digest of the project agent harness in a release is brain work too."
   ],
   "builders": {
     "basis": "http://ssint-build-basis-dispatch:8080/dispatch",
