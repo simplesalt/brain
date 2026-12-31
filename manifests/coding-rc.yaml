@@ -27,7 +27,7 @@ spec:
   chart:
     spec:
       chart: builder
-      version: "0.71.0"
+      version: "0.74.2"
       sourceRef:
         kind: HelmRepository
         name: simplesalt-charts
@@ -92,7 +92,7 @@ spec:
   chart:
     spec:
       chart: builder
-      version: "0.71.0"
+      version: "0.74.2"
       sourceRef:
         kind: HelmRepository
         name: simplesalt-charts
@@ -163,7 +163,7 @@ spec:
   chart:
     spec:
       chart: builder
-      version: "0.71.0"
+      version: "0.74.2"
       sourceRef:
         kind: HelmRepository
         name: simplesalt-charts
@@ -228,7 +228,7 @@ spec:
   chart:
     spec:
       chart: builder
-      version: "0.71.0"
+      version: "0.74.2"
       sourceRef:
         kind: HelmRepository
         name: simplesalt-charts
@@ -290,7 +290,7 @@ spec:
   chart:
     spec:
       chart: builder
-      version: "0.71.0"
+      version: "0.74.2"
       sourceRef:
         kind: HelmRepository
         name: simplesalt-charts
@@ -362,7 +362,7 @@ spec:
   chart:
     spec:
       chart: builder
-      version: "0.71.0"
+      version: "0.74.2"
       sourceRef:
         kind: HelmRepository
         name: simplesalt-charts
@@ -426,7 +426,7 @@ spec:
   chart:
     spec:
       chart: builder
-      version: "0.71.0"
+      version: "0.74.2"
       sourceRef:
         kind: HelmRepository
         name: simplesalt-charts
