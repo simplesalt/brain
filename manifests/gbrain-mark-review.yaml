@@ -8,6 +8,7 @@ metadata:
     env: main
     capability: ai
 spec:
+  suspend: true
   schedule: "0 5 * * *"
   timeZone: Etc/UTC
   concurrencyPolicy: Forbid
