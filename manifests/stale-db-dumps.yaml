@@ -76,7 +76,7 @@ data:
       echo "sha256=$(cut -d ' ' -f 1 "$DIR/$base.sha256")"
       echo "$rows"
       printf '%s\n' "$FACTS" | while IFS='|' read -r label sql; do
-        [ -n "$label" ] && echo "$label=$(q "$sql")"
+        if [ -n "$label" ]; then echo "$label=$(q "$sql")"; fi
       done
     } > "$DIR/$base.info" || fail "info write failed"
     sync
@@ -88,7 +88,7 @@ data:
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: stale-dump-hermes-chats-20270102
+  name: stale-dump-hermes-chats-20270102-2
   namespace: ssint-main-ai
   labels:
     entity: ssint
@@ -166,7 +166,7 @@ spec:
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: stale-dump-gbrain-20270102
+  name: stale-dump-gbrain-20270102-2
   namespace: ssint-main-ai
   labels:
     entity: ssint

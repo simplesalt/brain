@@ -1,0 +1,308 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: gbrain-dump-second-node
+  namespace: ssint-main-ai
+  labels:
+    entity: ssint
+    env: main
+    capability: ai
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gbrain-dump-copy-scripts
+  namespace: ssint-main-ai
+  labels:
+    entity: ssint
+    env: main
+    capability: ai
+data:
+  serve.mjs: |
+    import { readdirSync } from 'node:fs';
+    const DIR = '/dumps';
+    const PREFIX = process.env.PREFIX;
+    const names = readdirSync(DIR).filter((n) => n.startsWith(PREFIX) && /\.dump(\.sha256|\.info)?$/.test(n)).sort();
+    if (names.filter((n) => n.endsWith('.dump')).length !== 1) {
+      console.error(`FATAL: expected one dump starting ${PREFIX}, found: ${names.join(', ') || 'none'}`);
+      process.exit(1);
+    }
+    const sha256 = async (path) => {
+      const h = new Bun.CryptoHasher('sha256');
+      for await (const chunk of Bun.file(path).stream()) h.update(chunk);
+      return h.digest('hex');
+    };
+    const files = [];
+    for (const name of names) {
+      files.push({ name, bytes: Bun.file(`${DIR}/${name}`).size, sha256: await sha256(`${DIR}/${name}`) });
+    }
+    for (const f of files) console.log(`source ${f.name} bytes=${f.bytes} sha256=${f.sha256}`);
+    Bun.serve({
+      port: 8080,
+      idleTimeout: 255,
+      fetch(req) {
+        const path = new URL(req.url).pathname;
+        if (path === '/files') return Response.json(files);
+        if (path === '/done' && req.method === 'POST') {
+          setTimeout(() => process.exit(0), 500);
+          return new Response('ok');
+        }
+        const f = files.find((x) => path === `/file/${x.name}`);
+        return f ? new Response(Bun.file(`${DIR}/${f.name}`)) : new Response('not found', { status: 404 });
+      },
+    });
+  fetch.mjs: |
+    import { existsSync, readFileSync, renameSync } from 'node:fs';
+    const SOURCE = 'http://gbrain-dump-copy-source:8080';
+    const DIR = '/copy';
+    const fail = (msg) => {
+      console.error(`FATAL: ${msg}`);
+      process.exit(1);
+    };
+    const sha256 = async (path) => {
+      const h = new Bun.CryptoHasher('sha256');
+      for await (const chunk of Bun.file(path).stream()) h.update(chunk);
+      return h.digest('hex');
+    };
+    let files = null;
+    for (let i = 0; i < 300 && !files; i++) {
+      try {
+        const r = await fetch(`${SOURCE}/files`);
+        if (r.ok) files = await r.json();
+      } catch {}
+      if (!files) await Bun.sleep(2000);
+    }
+    if (!files) fail('the source did not answer');
+    for (const f of files) {
+      const path = `${DIR}/${f.name}`;
+      if (!existsSync(path)) {
+        const r = await fetch(`${SOURCE}/file/${f.name}`);
+        if (!r.ok) fail(`fetching ${f.name} returned ${r.status}`);
+        await Bun.write(`${path}.partial`, r);
+        if ((await sha256(`${path}.partial`)) !== f.sha256) fail(`${f.name} differs from the source after the transfer`);
+        renameSync(`${path}.partial`, path);
+      }
+      const got = await sha256(path);
+      if (got !== f.sha256) fail(`${f.name} differs from the source`);
+      console.log(`match ${f.name} bytes=${Bun.file(path).size} sha256=${got}`);
+    }
+    for (const f of files.filter((x) => x.name.endsWith('.dump'))) {
+      const recorded = readFileSync(`${DIR}/${f.name}.sha256`, 'utf8').split(/\s+/)[0];
+      if (recorded !== f.sha256) fail(`${f.name} does not match the checksum recorded when it was dumped`);
+      console.log(`match ${f.name} equals the checksum recorded when it was dumped`);
+    }
+    await fetch(`${SOURCE}/done`, { method: 'POST' });
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gbrain-dump-copy-source
+  namespace: ssint-main-ai
+  labels:
+    entity: ssint
+    env: main
+    capability: ai
+spec:
+  selector:
+    app: gbrain-dump-copy-source
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: gbrain-dump-copy-source
+  namespace: ssint-main-ai
+  labels:
+    entity: ssint
+    env: main
+    capability: ai
+spec:
+  podSelector:
+    matchLabels:
+      app: gbrain-dump-copy-source
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: gbrain-dump-copy
+      ports:
+        - port: 8080
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: gbrain-dump-copy-source-20270102
+  namespace: ssint-main-ai
+  labels:
+    entity: ssint
+    env: main
+    capability: ai
+spec:
+  activeDeadlineSeconds: 3600
+  backoffLimit: 1
+  template:
+    metadata:
+      labels:
+        app: gbrain-dump-copy-source
+        entity: ssint
+        env: main
+        capability: ai
+        scheduling.simplesalt.company/class: work
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 26
+        runAsGroup: 26
+        fsGroup: 26
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: serve
+          image: oven/bun:1.4.2-alpine@sha256:d888c0ae6c86d7866ff10c5aafdd9077b36aee6455b33dd270fb93c0dd5cef6f
+          imagePullPolicy: IfNotPresent
+          command: ["bun", "/scripts/serve.mjs"]
+          env:
+            - name: PREFIX
+              value: gbrain-nightly-20270102T03
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: dumps
+              mountPath: /dumps
+              readOnly: true
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+      volumes:
+        - name: dumps
+          persistentVolumeClaim:
+            claimName: gbrain-pg-backup-a
+            readOnly: true
+        - name: scripts
+          configMap:
+            name: gbrain-dump-copy-scripts
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: gbrain-dump-copy-20270102
+  namespace: ssint-main-ai
+  labels:
+    entity: ssint
+    env: main
+    capability: ai
+spec:
+  activeDeadlineSeconds: 3600
+  backoffLimit: 1
+  template:
+    metadata:
+      labels:
+        app: gbrain-dump-copy
+        entity: ssint
+        env: main
+        capability: ai
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/hostname: k-e7488b70
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 26
+        runAsGroup: 26
+        fsGroup: 26
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: fetch
+          image: oven/bun:1.4.2-alpine@sha256:d888c0ae6c86d7866ff10c5aafdd9077b36aee6455b33dd270fb93c0dd5cef6f
+          imagePullPolicy: IfNotPresent
+          command: ["bun", "/scripts/fetch.mjs"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: copy
+              mountPath: /copy
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+      containers:
+        - name: read-back
+          image: ghcr.io/cloudnative-pg/postgresql:17.11-202609210816-standard-trixie
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              for f in /copy/gbrain-nightly-20270102T03*.dump; do
+                pg_restore --file=/dev/null "$f"
+                echo "RESULT: PASS full read of $f on $NODE_NAME"
+              done
+          env:
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: copy
+              mountPath: /copy
+              readOnly: true
+      volumes:
+        - name: copy
+          persistentVolumeClaim:
+            claimName: gbrain-dump-second-node
+        - name: scripts
+          configMap:
+            name: gbrain-dump-copy-scripts
