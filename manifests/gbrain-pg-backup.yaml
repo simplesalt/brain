@@ -157,6 +157,7 @@ metadata:
     env: main
     capability: ai
 spec:
+  suspend: true
   schedule: "30 3 * * *"
   timeZone: Etc/UTC
   concurrencyPolicy: Forbid
@@ -245,6 +246,7 @@ metadata:
     env: main
     capability: ai
 spec:
+  suspend: true
   schedule: "30 3 * * *"
   timeZone: Etc/UTC
   concurrencyPolicy: Forbid

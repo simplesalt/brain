@@ -7,6 +7,9 @@ metadata:
     entity: ssint
     env: main
     capability: ai
+  annotations:
+    cnpg.io/reconciliationLoop: "disabled"
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   imageName: ghcr.io/cloudnative-pg/postgresql:17.11-202609210816-standard-trixie
   bootstrap:
