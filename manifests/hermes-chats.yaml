@@ -10,6 +10,7 @@ metadata:
   annotations:
     cnpg.io/reconciliationLoop: "disabled"
     kustomize.toolkit.fluxcd.io/prune: disabled
+    simplesalt.company/paused-for: "simplesalt/projects#1055"
 spec:
   imageName: ghcr.io/cloudnative-pg/postgresql:17.11-202609210816-standard-trixie
   bootstrap:
