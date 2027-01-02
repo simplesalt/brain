@@ -1,0 +1,243 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: stale-db-dumps
+  namespace: ssint-main-ai
+  labels:
+    entity: ssint
+    env: main
+    capability: ai
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: stale-db-dump-script
+  namespace: ssint-main-ai
+  labels:
+    entity: ssint
+    env: main
+    capability: ai
+data:
+  dump.sh: |
+    #!/bin/sh
+    set -u
+    export PGOPTIONS='-c default_transaction_read_only=on'
+    export PGAPPNAME="stale-dump-$NAME"
+    DIR=/dumps
+    partial=""
+    fail() { echo "FATAL: $*"; [ -n "$partial" ] && rm -f "$partial"; echo "RESULT: FAIL"; exit 1; }
+    q() { psql -X -q -A -t -v ON_ERROR_STOP=1 -c "$1" "$DATABASE_URL"; }
+    case "$DATABASE_URL" in *@"$CLUSTER"-rw[.:/]*) ;; *) fail "DATABASE_URL does not target $CLUSTER-rw" ;; esac
+    [ -d "$DIR" ] && [ -w "$DIR" ] || fail "$DIR is not writable"
+    [ "$(q "SHOW default_transaction_read_only")" = "on" ] || fail "session is not read-only"
+    counts() {
+      for t in $TABLES; do
+        n=$(q "SELECT count(*) FROM public.$t") || return 1
+        echo "$t=$n"
+      done
+    }
+    TS=$(date -u +%Y%m%dT%H%M%SZ)
+    base="stale-$NAME-$TS.dump"
+    [ ! -e "$DIR/$base" ] || fail "$base already exists"
+    before=$(counts) || fail "could not count rows before the dump"
+    partial="$DIR/$base.partial"
+    pg_dump --format=custom --compress=gzip:6 --lock-wait-timeout=60s --file="$partial" --dbname="$DATABASE_URL" || fail "pg_dump failed"
+    after=$(counts) || fail "could not count rows after the dump"
+    [ -s "$partial" ] || fail "dump is empty"
+    pg_restore --list "$partial" > /dev/null || fail "pg_restore --list failed"
+    pg_restore --file=/dev/null "$partial" || fail "full read of the dump failed"
+    status=PASS
+    rows=""
+    for t in $TABLES; do
+      n=$(pg_restore --data-only --schema=public --table="$t" --file=- "$partial" | awk '/^COPY /{c=1;next} /^\\\.$/{c=0} c{n++} END{print n+0}')
+      b=$(printf '%s\n' "$before" | grep "^$t=" | cut -d= -f2)
+      a=$(printf '%s\n' "$after" | grep "^$t=" | cut -d= -f2)
+      lo=$b; hi=$a
+      [ "$lo" -le "$hi" ] || { lo=$a; hi=$b; }
+      if [ "$n" -ge "$lo" ] && [ "$n" -le "$hi" ]; then v=ok; else v=MISMATCH; status=FAIL; fi
+      rows="$rows
+    $t: live_before=$b in_dump=$n live_after=$a $v"
+    done
+    mv "$partial" "$DIR/$base" || fail "rename failed"
+    partial=""
+    (cd "$DIR" && sha256sum "$base" > "$base.sha256" && sha256sum -c "$base.sha256") || fail "checksum failed"
+    {
+      echo "dump_file=$base"
+      echo "bytes=$(wc -c < "$DIR/$base")"
+      echo "sha256=$(cut -d ' ' -f 1 "$DIR/$base.sha256")"
+      echo "$rows"
+      printf '%s\n' "$FACTS" | while IFS='|' read -r label sql; do
+        [ -n "$label" ] && echo "$label=$(q "$sql")"
+      done
+    } > "$DIR/$base.info" || fail "info write failed"
+    sync
+    cat "$DIR/$base.info"
+    ls -l "$DIR"
+    echo "RESULT: $status"
+    [ "$status" = PASS ]
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: stale-dump-hermes-chats-20270102
+  namespace: ssint-main-ai
+  labels:
+    entity: ssint
+    env: main
+    capability: ai
+spec:
+  activeDeadlineSeconds: 3600
+  backoffLimit: 1
+  template:
+    metadata:
+      labels:
+        app: stale-db-dump
+        entity: ssint
+        env: main
+        capability: ai
+        scheduling.simplesalt.company/class: work
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 26
+        runAsGroup: 26
+        fsGroup: 26
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: dump
+          image: ghcr.io/cloudnative-pg/postgresql:17.11-202609210816-standard-trixie
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "/scripts/dump.sh"]
+          env:
+            - name: NAME
+              value: hermes-chats
+            - name: CLUSTER
+              value: hermes-chats-pg
+            - name: TABLES
+              value: sessions messages review_notes
+            - name: FACTS
+              value: |
+                oldest_message|SELECT min(ts) FROM messages
+                newest_message_before_promotion|SELECT max(ts) FROM messages WHERE ts < '2027-01-02 05:31:18+00'
+                messages_since_promotion|SELECT count(*) FROM messages WHERE ts >= '2027-01-02 05:31:18+00'
+                newest_message|SELECT max(ts) FROM messages
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: hermes-chats-pg-app
+                  key: uri
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: dumps
+              mountPath: /dumps
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+      volumes:
+        - name: dumps
+          persistentVolumeClaim:
+            claimName: stale-db-dumps
+        - name: scripts
+          configMap:
+            name: stale-db-dump-script
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: stale-dump-gbrain-20270102
+  namespace: ssint-main-ai
+  labels:
+    entity: ssint
+    env: main
+    capability: ai
+spec:
+  activeDeadlineSeconds: 3600
+  backoffLimit: 1
+  template:
+    metadata:
+      labels:
+        app: stale-db-dump
+        entity: ssint
+        env: main
+        capability: ai
+        scheduling.simplesalt.company/class: work
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 26
+        runAsGroup: 26
+        fsGroup: 26
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: dump
+          image: ghcr.io/cloudnative-pg/postgresql:17.11-202609210816-standard-trixie
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "/scripts/dump.sh"]
+          env:
+            - name: NAME
+              value: gbrain
+            - name: CLUSTER
+              value: gbrain-pg
+            - name: TABLES
+              value: pages content_chunks timeline_entries open_loops config access_tokens
+            - name: FACTS
+              value: |
+                newest_page_created_before_promotion|SELECT max(created_at) FROM pages WHERE created_at < '2027-01-02 05:31:18+00'
+                pages_created_2026_12_07_to_promotion|SELECT count(*) FROM pages WHERE created_at >= '2026-12-07+00' AND created_at < '2027-01-02 05:31:18+00'
+                pages_created_since_promotion|SELECT count(*) FROM pages WHERE created_at >= '2027-01-02 05:31:18+00'
+                pages_updated_since_promotion|SELECT count(*) FROM pages WHERE updated_at >= '2027-01-02 05:31:18+00'
+                loops_closed_since_promotion|SELECT count(*) FROM open_loops WHERE closed_at >= '2027-01-02 05:31:18+00'
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: gbrain-pg-app
+                  key: uri
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: dumps
+              mountPath: /dumps
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+      volumes:
+        - name: dumps
+          persistentVolumeClaim:
+            claimName: stale-db-dumps
+        - name: scripts
+          configMap:
+            name: stale-db-dump-script

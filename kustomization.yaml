@@ -37,6 +37,7 @@ resources:
   - manifests/agentdb.yaml
   - manifests/fireflies-ingest-rehearsal-test.yaml
   - manifests/gbrain-pg-backup.yaml
+  - manifests/stale-db-dumps.yaml
   - manifests/gbrain-mark-review.yaml
   - manifests/gbrain-networkpolicy.yaml
   - manifests/dispatch.yaml
